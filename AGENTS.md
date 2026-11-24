@@ -55,8 +55,7 @@ Long comment in `modules/core/packages.nix` explains why.
   `/settings` cannot persist changes: edit the module instead. Pi packages are
   pinned (`npm:name@x.y.z`); bump the version and rebuild to update.
   `extensions/pi-permission-system/config.json` (@gotgenes/pi-permission-system
-  policy), `themes/`,
-  `extensions/status-footer.ts` and `skills/` are also written by the module. `auth.json`, `mcp.json`, `trust.json`, `models.json`,
+  policy), `themes/` and `extensions/status-footer.ts` are also written by the module. `auth.json`, `mcp.json`, `trust.json`, `models.json`,
   `npm/` and `sessions/` stay runtime-managed. MCP uses Pi's built-in
   support (`pi mcp add`, user-level `~/.pi/agent/mcp.json`); do not
   reinstall `pi-mcp-adapter`, which would replace it. The `piPackages`
@@ -88,10 +87,7 @@ Long comment in `modules/core/packages.nix` explains why.
   calls); editing local `init.lua` won't persist across syncs.
 - `/etc/zshrc`, `/etc/zshenv`, `/etc/zprofile`, `/etc/environment` are
   symlinks into `/nix/store`. Never edit directly.
-- `.claude/` and `result` are gitignored. Agent/skill config under
-  `.claude/` is installed by `modules/home/agent.nix` (via `builtins.fetchurl`
-  with pinned `sha256`). Update a pinned skill by changing the sha and
-  rebuilding.
+- `.claude/` and `result` are gitignored.
 
 ## Known system-level gotchas
 
@@ -114,5 +110,4 @@ Long comment in `modules/core/packages.nix` explains why.
 - `modules/home/k9s.nix` overrides `python311Packages.os-service-types`
   to add `typing-extensions` as a build dep. Don't remove without verifying
   k9s still builds.
-- `modules/home/agent.nix` installs `claude-code`, `rtk` and
-  fetches external skill files with pinned `sha256`.
+- `modules/home/agent.nix` installs `claude-code` and `rtk`.
