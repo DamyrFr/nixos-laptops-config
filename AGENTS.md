@@ -75,6 +75,10 @@ Long comment in `modules/core/packages.nix` explains why.
   with a `no_proxy` IP entry in `piBoxNetwork`), `PI_BOX_OPEN_PORTS`
   (loopback connect+bind), `PI_BOX_LISTEN_PORTS` (bind only),
   `PI_BOX_UPSTREAM_PROXY` (chain egress through an upstream proxy).
+- Claude Code and Pi report their state to Zellij natively (OSC 7501);
+  Zellij's bar shows it (`attention` config, on by
+  default). Do not add hooks or extensions for it. Never grant `pi-box`
+  Zellij's socket: it can run commands outside the sandbox.
 - `rtk init --agent pi` is deliberately NOT run: it would drop a second
   rewriter (`~/.pi/agent/extensions/rtk.ts`) next to the `pi-rtk-optimizer`
   package, which already delegates to `rtk rewrite`.

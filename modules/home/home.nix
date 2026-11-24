@@ -3,7 +3,7 @@
 {
   imports = [
     ./neovim.nix
-    ./zellij.nix
+    ./zellij
     ./k9s.nix
     ./agent.nix
 #    ../desktop/hyprland.nix

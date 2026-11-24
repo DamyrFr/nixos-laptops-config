@@ -58,7 +58,7 @@ This repository contains declarative NixOS configurations for multiple machines,
     │   ├── k9s.nix           # k9s with overridden python deps
     │   ├── kitty.nix
     │   ├── neovim.nix        # extraLuaConfig only; config synced from GitHub
-    │   ├── zellij.nix
+    │   ├── zellij/           # Zellij module and config.kdl
     │   └── pi/                # Pi assets (status-footer extension, theme)
     └── pro/                  # Professional laptop config (lapwar only)
         ├── default.nix
@@ -96,7 +96,7 @@ User-level configurations via home-manager:
 - **k9s.nix** - k9s (overrides `python311Packages.os-service-types` to add `typing-extensions`)
 - **kitty.nix** - Kitty terminal emulator
 - **neovim.nix** - Neovim (only injects `extraLuaConfig`; real config is synced at first login from `github.com/DamyrFr/neovim-config`)
-- **zellij.nix** - Zellij terminal multiplexer
+- **zellij/** - Zellij terminal multiplexer
 
 ### Pro Modules
 Professional laptop configurations (lapwar only):
