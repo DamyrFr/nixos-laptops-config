@@ -85,6 +85,10 @@ Long comment in `modules/core/packages.nix` explains why.
   Claude Code's own permission prompts still apply inside. `~/.claude` and
   `~/.claude.json` are shared with plain `claude` and writable, so a boxed
   session can change the hooks and settings that unboxed sessions run.
+- `~/.claude/settings.json` is runtime-managed, but the `claudeSettings`
+  activation (`modules/home/agents/claude/default.nix`) resets its `statusLine`
+  key on every rebuild. The script (`statusline.mjs`) prints one line
+  (git, context, cache); Pi's `status-footer.ts` is deliberately fuller.
 - Claude Code and Pi report their state to Zellij natively (OSC 7501, also
   under `claude-box`); Zellij's bar shows it (`attention` config, on by
   default). Do not add hooks or extensions for it. Never grant the boxes
