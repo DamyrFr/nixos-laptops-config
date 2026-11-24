@@ -71,7 +71,8 @@ Long comment in `modules/core/packages.nix` explains why.
   host is allowed through it, LAN included, but direct `connect(2)` is denied
   for everything but the proxy (including 127.0.0.1 and raw TCP to the LAN).
   The repo root and shared `.git` are readable from subdirectories and
-  worktrees. Per-invocation extras without a
+  worktrees. Read-only git/gh/shell commands and web tools skip Pi's prompt
+  (`readCmds` in `modules/home/agents/pi/bash-policy.nix`). Per-invocation extras without a
   rebuild: `PI_BOX_ALLOW_DOMAINS` (proxy egress: hostnames, IP literals,
   `192.168.*` wildcards), `PI_BOX_CONNECT_PORTS` (raw-TCP dial ports, pair
   with a `no_proxy` IP entry in `boxNetwork`), `PI_BOX_OPEN_PORTS`

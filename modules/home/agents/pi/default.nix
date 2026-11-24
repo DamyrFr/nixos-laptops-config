@@ -36,6 +36,14 @@ let
       # File mutations ask.
       write = "ask";
       edit = "ask";
+      # Web search and page/GitHub fetches (pi-web-access).
+      web_search = "allow";
+      fetch_content = "allow";
+      get_search_content = "allow";
+      source_check = "allow";
+      # Asking the user something is not a mutation (pi-goal-x).
+      goal_question = "allow";
+      goal_questionnaire = "allow";
       # codemode scripts can call every other tool, including MCP ones.
       codemode = "ask";
       # Applies to file tools and to paths named in bash commands. .env files
