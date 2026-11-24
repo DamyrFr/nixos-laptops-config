@@ -203,7 +203,7 @@ shellAliases = {
 - `fzf` - Fuzzy finder
 - `kubectl` / `k9s` - Kubernetes management
 - `terraform` / `opentofu` - Infrastructure as Code
-- `pass` - Password manager
+- `pass` - Password manager, with `pass-otp` for 2FA codes
 - `claude-code` - AI development assistant
 - `pi-coding-agent` - AI coding agent (`pi`), configured in `modules/home/agents/pi/`
 - `rtk` - Command rewriter/optimizer, configured in `modules/home/agents/`

@@ -99,7 +99,7 @@
     terraform-docs
 
     # Security tools
-    pass
+    (pass.withExtensions (exts: [ exts.pass-otp ])) # pass otp: 2FA codes
     nono # AI sandbox (Landlock)
 
     # Virtualization
