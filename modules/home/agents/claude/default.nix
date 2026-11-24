@@ -2,6 +2,8 @@
 { pkgs, lib, ... }:
 
 {
+  imports = [ ./box.nix ];
+
   home.packages = [ pkgs.claude-code ];
 
   home.activation.rtkInit = lib.hm.dag.entryAfter [ "writeBoundary" ] ''

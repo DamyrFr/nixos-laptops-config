@@ -1,5 +1,5 @@
 # Builds `<name>-box`, a launcher that runs a whole agent under nono, and its
-# nono profile. Used by ./pi/box.nix.
+# nono profile. Used by ./pi/box.nix and ./claude/box.nix.
 { pkgs, lib }:
 
 {
@@ -9,6 +9,8 @@
   # Human-readable agent name, for the profile description.
   title,
   command ? name,
+  # Extra nono security groups.
+  groups ? [ ],
   # Extra nono grant flags (shell words, expanded by the launcher).
   grants,
   # Shell run before the sandbox starts.
@@ -61,7 +63,7 @@ in
       description = "${title} (${name}-box): node-dev base plus network egress tuning";
     };
     # Git config files (git itself is in the store).
-    groups.include = [ "git_config" ];
+    groups.include = [ "git_config" ] ++ groups;
     network = boxNetwork;
   };
 

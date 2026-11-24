@@ -55,7 +55,7 @@ This repository contains declarative NixOS configurations for multiple machines,
     │   ├── home.nix          # Shell (zsh, starship, aliases) + user packages
     │   ├── home-manager.nix
     │   ├── agents/           # AI agents: shared rtk and nono box builder (mk-box.nix)
-    │   │   ├── claude/       # Claude Code
+    │   │   ├── claude/       # Claude Code, claude-box
     │   │   └── pi/           # Pi: settings, bash policy, pi-box, theme, extensions
     │   ├── k9s.nix           # k9s with overridden python deps
     │   ├── kitty.nix
@@ -94,7 +94,7 @@ Desktop environment configurations:
 User-level configurations via home-manager:
 - **home.nix** - Shell configuration (zsh, starship, aliases), git, user packages
 - **agents/** - AI coding agents: `rtk` and the shared nono sandbox builder (`mk-box.nix`)
-  - **claude/** - Claude Code
+  - **claude/** - Claude Code and `claude-box` (`box.nix`)
   - **pi/** - Pi: settings and permissions (`default.nix`), bash policy and its tests (`bash-policy.nix`), `pi-box` (`box.nix`)
 - **k9s.nix** - k9s (overrides `python311Packages.os-service-types` to add `typing-extensions`)
 - **kitty.nix** - Kitty terminal emulator

@@ -80,9 +80,14 @@ Long comment in `modules/core/packages.nix` explains why.
   with a `no_proxy` IP entry in `boxNetwork`), `PI_BOX_OPEN_PORTS`
   (loopback connect+bind), `PI_BOX_LISTEN_PORTS` (bind only),
   `PI_BOX_UPSTREAM_PROXY` (chain egress through an upstream proxy).
-- Claude Code and Pi report their state to Zellij natively (OSC 7501);
-  Zellij's bar shows it (`attention` config, on by
-  default). Do not add hooks or extensions for it. Never grant `pi-box`
+- `claude-box` (`modules/home/agents/claude/box.nix`) runs Claude Code the same way
+  (same `mk-box.nix`, so the same network rules; extras are `CLAUDE_BOX_*`).
+  Claude Code's own permission prompts still apply inside. `~/.claude` and
+  `~/.claude.json` are shared with plain `claude` and writable, so a boxed
+  session can change the hooks and settings that unboxed sessions run.
+- Claude Code and Pi report their state to Zellij natively (OSC 7501, also
+  under `claude-box`); Zellij's bar shows it (`attention` config, on by
+  default). Do not add hooks or extensions for it. Never grant the boxes
   Zellij's socket: it can run commands outside the sandbox.
 - `rtk init --agent pi` is deliberately NOT run: it would drop a second
   rewriter (`~/.pi/agent/extensions/rtk.ts`) next to the `pi-rtk-optimizer`
