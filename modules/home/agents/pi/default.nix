@@ -27,6 +27,8 @@ let
   permissionConfig = {
     # ./box-authorizer.ts: allows code execution under pi-box only.
     authorizerChain = [ "pi-box" ];
+    # Paths named by read commands only consult the read rules.
+    inherit (bash) commandEffects;
     permission = {
       "*" = "ask";
       # Read-only tools: allowed.
@@ -35,9 +37,10 @@ let
       find = "allow";
       ls = "allow";
       tool_search = "allow";
-      # File mutations ask.
-      write = "ask";
-      edit = "ask";
+      # File mutations ask through `path_write` below; "ask" here as well would
+      # prompt twice for each call.
+      write = "allow";
+      edit = "allow";
       # Web search and page/GitHub fetches (pi-web-access).
       web_search = "allow";
       fetch_content = "allow";
@@ -58,6 +61,15 @@ let
         # Any folder named secrets, at any depth.
         "*/secrets" = "ask";
         "*/secrets/*" = "ask";
+      }
+      // lib.genAttrs secretPaths (_: "deny");
+      # Every write asks, including redirects: the bash gate matches commands
+      # without them, so `cat x > y` is only stopped here. Replaces the `path`
+      # verdicts for writes, hence the repeated denies. Computed targets
+      # (`> "$OUT"`) are not resolved by the plugin and escape this rule.
+      path_write = {
+        "*" = "ask";
+        "/dev/null" = "allow";
       }
       // lib.genAttrs secretPaths (_: "deny");
       # Loading/reading skills is not a mutation.

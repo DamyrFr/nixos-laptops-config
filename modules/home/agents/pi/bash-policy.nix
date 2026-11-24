@@ -1,5 +1,5 @@
 # Bash permission policy for Pi, with its own tests.
-# Returns `policy` (pattern -> verdict) and `failures` (failed tests, empty when
+# Returns `policy` (pattern -> verdict), `commandEffects` (declared readers) and `failures` (failed tests, empty when
 # everything passes; asserted in ./default.nix).
 { lib }:
 
@@ -130,6 +130,29 @@ let
 
   withRtk = cmds: cmds ++ map (c: "rtk ${c}") cmds;
 
+  # The read subcommands above, declared as readers: without it the plugin
+  # treats the paths they name as possible writes, and `path_write` asks.
+  # `cat`, `rg`, etc. are built in, except behind rtk.
+  commandEffects =
+    let
+      declare = cmd:
+        let words = lib.splitString " " cmd; in
+        lib.setAttrByPath
+          ([ (lib.head words) ]
+            ++ lib.concatMap (w: [ "subcommands" w ]) (lib.tail words)
+            ++ [ "effects" ])
+          [ "read" ];
+      # Subcommands only: no bare commands, no options.
+      declarable = lib.filter (c: lib.hasInfix " " c && !lib.hasInfix " -" c) (withRtk readCmds);
+      unlessOption = [ "--output" ];
+    in
+    lib.foldl' lib.recursiveUpdate
+      {
+        git = { inherit unlessOption; };
+        rtk = { inherit unlessOption; };
+      }
+      (map declare declarable);
+
   # Shared bash gate: ask by default, deny the list above, allow reads. Nix
   # sorts keys and "*" sorts first, so the fallback comes first, then the deny
   # rules (all start with "*" except sudo/doas), then the read rules.
@@ -246,6 +269,7 @@ let
   );
 in
 {
+  inherit commandEffects;
   policy = bashPolicy;
   failures = bashPolicyFailures;
 }
