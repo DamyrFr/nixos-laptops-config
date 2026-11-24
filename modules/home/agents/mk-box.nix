@@ -4,7 +4,7 @@
 
 {
   name,
-  # Prefix of the per-invocation env vars.
+  # Prefix of the per-invocation env vars; also exported as <prefix>=1.
   prefix,
   # Human-readable agent name, for the profile description.
   title,
@@ -89,6 +89,7 @@ in
         exit 1
         ;;
     esac
+    export ${prefix}=1
     ${setup}
 
     netFlags=()

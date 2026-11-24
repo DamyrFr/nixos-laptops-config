@@ -25,6 +25,8 @@ let
   # fallback that sorts after them.
   # An invalid global config drops all these rules, so keep it schema-valid.
   permissionConfig = {
+    # ./box-authorizer.ts: allows code execution under pi-box only.
+    authorizerChain = [ "pi-box" ];
     permission = {
       "*" = "ask";
       # Read-only tools: allowed.
@@ -45,6 +47,7 @@ let
       goal_question = "allow";
       goal_questionnaire = "allow";
       # codemode scripts can call every other tool, including MCP ones.
+      # Approved by the "pi-box" link when sandboxed, like ctx_execute*.
       codemode = "ask";
       # Applies to file tools and to paths named in bash commands. .env files
       # ask even inside the project.
@@ -140,5 +143,8 @@ in
 
     # Custom footer + themed prompt editor (/footer toggles it).
     ".pi/agent/extensions/status-footer.ts".source = ./status-footer.ts;
+
+    # Lets code execution tools skip the prompt under pi-box.
+    ".pi/agent/extensions/box-authorizer.ts".source = ./box-authorizer.ts;
   };
 }

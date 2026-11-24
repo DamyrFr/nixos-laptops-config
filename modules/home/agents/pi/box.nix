@@ -4,7 +4,7 @@
 let
   box = import ../mk-box.nix { inherit pkgs lib; } {
     name = "pi";
-    prefix = "PI_BOX";
+    prefix = "PI_BOX"; # PI_BOX=1 is read by box-authorizer.ts
     title = "Pi coding agent";
     # ~/.npm is npm's cache: without write access, `npm install` (pi package
     # installs) fails with EACCES inside the sandbox.
