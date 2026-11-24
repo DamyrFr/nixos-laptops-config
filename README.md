@@ -54,12 +54,13 @@ This repository contains declarative NixOS configurations for multiple machines,
     │   ├── default.nix
     │   ├── home.nix          # Shell (zsh, starship, aliases) + user packages
     │   ├── home-manager.nix
-    │   ├── agent.nix         # AI agents: claude-code, pi, rtk
+    │   ├── agents/           # AI agents: shared rtk and nono box builder (mk-box.nix)
+    │   │   ├── claude/       # Claude Code
+    │   │   └── pi/           # Pi: settings, bash policy, pi-box, theme, extensions
     │   ├── k9s.nix           # k9s with overridden python deps
     │   ├── kitty.nix
     │   ├── neovim.nix        # extraLuaConfig only; config synced from GitHub
-    │   ├── zellij/           # Zellij module and config.kdl
-    │   └── pi/                # Pi assets (status-footer extension, theme)
+    │   └── zellij/           # Zellij module and config.kdl
     └── pro/                  # Professional laptop config (lapwar only)
         ├── default.nix
         ├── git.nix           # Per-remote git identity (see below)
@@ -92,7 +93,9 @@ Desktop environment configurations:
 ### Home Modules
 User-level configurations via home-manager:
 - **home.nix** - Shell configuration (zsh, starship, aliases), git, user packages
-- **agent.nix** - AI coding agents (`pi-coding-agent`, `claude-code`, `rtk`)
+- **agents/** - AI coding agents: `rtk` and the shared nono sandbox builder (`mk-box.nix`)
+  - **claude/** - Claude Code
+  - **pi/** - Pi: settings and permissions (`default.nix`), bash policy and its tests (`bash-policy.nix`), `pi-box` (`box.nix`)
 - **k9s.nix** - k9s (overrides `python311Packages.os-service-types` to add `typing-extensions`)
 - **kitty.nix** - Kitty terminal emulator
 - **neovim.nix** - Neovim (only injects `extraLuaConfig`; real config is synced at first login from `github.com/DamyrFr/neovim-config`)
@@ -202,8 +205,8 @@ shellAliases = {
 - `terraform` / `opentofu` - Infrastructure as Code
 - `pass` - Password manager
 - `claude-code` - AI development assistant
-- `pi-coding-agent` - AI coding agent (`pi`), configured in `modules/home/agent.nix`
-- `rtk` - Command rewriter/optimizer, configured in `modules/home/agent.nix`
+- `pi-coding-agent` - AI coding agent (`pi`), configured in `modules/home/agents/pi/`
+- `rtk` - Command rewriter/optimizer, configured in `modules/home/agents/`
 
 ### Professional Tools (lapwar)
 - `mattermost-desktop` - Team communication

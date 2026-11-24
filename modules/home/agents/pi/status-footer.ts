@@ -1,5 +1,5 @@
 /**
- * Custom bottom UI for pi, installed by modules/home/agent.nix as
+ * Custom bottom UI for pi, installed by modules/home/agents/pi/default.nix as
  * ~/.pi/agent/extensions/status-footer.ts. /footer toggles it.
  *
  *   ~/nixos-config  ⎇ pi +12 −3 • session            claude-opus-5-5 · high

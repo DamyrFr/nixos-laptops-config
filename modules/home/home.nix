@@ -5,7 +5,7 @@
     ./neovim.nix
     ./zellij
     ./k9s.nix
-    ./agent.nix
+    ./agents
 #    ../desktop/hyprland.nix
   ];
 

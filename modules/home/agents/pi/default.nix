@@ -1,0 +1,136 @@
+# Pi coding agent: settings, packages, permissions, theme and extensions.
+{ config, pkgs, lib, ... }:
+
+let
+  bash = import ./bash-policy.nix { inherit lib; };
+
+  json = pkgs.formats.json { };
+
+  # Secrets no agent tool may read or write (Pi path rules).
+  secretPaths = map (p: "${config.home.homeDirectory}/${p}") [
+    ".ssh/*"
+    ".gnupg/*"
+    ".password-store"
+    ".password-store/*"
+    ".aws/*"
+    ".kube/*"
+    ".config/gcloud/*"
+    ".docker/config.json"
+    ".pi/agent/auth.json"
+    ".claude/.credentials.json"
+  ];
+
+  # Policy of npm:@gotgenes/pi-permission-system. Rules are last-match-wins and
+  # Nix sorts keys, so "*" always lands before the specific rules. Never add a
+  # fallback that sorts after them.
+  # An invalid global config drops all these rules, so keep it schema-valid.
+  permissionConfig = {
+    permission = {
+      "*" = "ask";
+      # Read-only tools: allowed.
+      read = "allow";
+      grep = "allow";
+      find = "allow";
+      ls = "allow";
+      tool_search = "allow";
+      # File mutations ask.
+      write = "ask";
+      edit = "ask";
+      # codemode scripts can call every other tool, including MCP ones.
+      codemode = "ask";
+      # Applies to file tools and to paths named in bash commands. .env files
+      # ask even inside the project.
+      path = {
+        "*" = "allow";
+        "*.env" = "ask";
+        "*.env.*" = "ask";
+        # Any folder named secrets, at any depth.
+        "*/secrets" = "ask";
+        "*/secrets/*" = "ask";
+      }
+      // lib.genAttrs secretPaths (_: "deny");
+      # Loading/reading skills is not a mutation.
+      skill."*" = "allow";
+      # Path protection: paths outside the session cwd ask.
+      external_directory = "ask";
+      # Command gate (./bash-policy.nix).
+      bash = bash.policy;
+    };
+  };
+in
+{
+  imports = [ ./box.nix ];
+
+  assertions = [
+    {
+      assertion = bash.failures == [ ];
+      message = "agent bash policy tests failed:\n" + lib.concatStringsSep "\n" bash.failures;
+    }
+  ];
+
+  # Pi coding agent (home-manager module). settings.json is a read-only
+  # store symlink, so `pi install` / `pi config` / `/settings` cannot persist:
+  # edit here. `packages` are pinned; bump a version and rebuild to update.
+  programs.pi-coding-agent = {
+    enable = true;
+    # npm for Pi package installs (pi's wrapper has no node toolchain).
+    extraPackages = [ pkgs.nodejs ];
+    settings = {
+      "$schema" = "https://pi.dev/schemas/settings.schema.json";
+
+      defaultProvider = "openrouter";
+      defaultModel = "z-ai/glm-5.3";
+      enabledModels = [
+        "openrouter/z-ai/glm-5.3"
+        "openrouter/anthropic/claude-opus-5.5"
+        "anthropic/claude-sonnet-5-5"
+        "anthropic/claude-haiku-5-5"
+        "anthropic/claude-fable-5-1"
+      ];
+      showCacheMissNotices = true;
+
+      defaultProjectTrust = "ask";
+      enableInstallTelemetry = false;
+
+      theme = "tokyonight-day";
+      quietStartup = "header";
+      collapseChangelog = true;
+      terminal.showTerminalProgress = true;
+
+      packages = [
+        # Pi-native RTK rewriter; replaces `rtk init --agent pi`.
+        "npm:pi-rtk-optimizer@0.9.0"
+        "npm:@gotgenes/pi-permission-system@42.0.0"
+        "npm:pi-subagents@0.79.1"
+        "npm:pi-web-access@0.42.0"
+        "npm:pi-goal-x@0.32.3"
+        "npm:pi-btw@0.8.0"
+        "npm:context-mode@1.0.169"
+        # Desktop notification (OSC 777/99/9) when the agent finishes.
+        "npm:pi-notify@1.4.0"
+        # Agent loop extension: /loop goal, /loop passes, /loop pipeline.
+        "npm:pi-agent-loop@0.1.1"
+      ];
+    };
+  };
+
+  # Updates installed `packages` in ~/.pi/agent/npm/ but does not install newly
+  # declared ones: plain `pi` does that at startup, pi-box cannot. Needs
+  # network, so never let it fail an activation.
+  home.activation.piPackages = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    $DRY_RUN_CMD env PATH="${pkgs.nodejs}/bin:$PATH" \
+      ${pkgs.pi-coding-agent}/bin/pi update --extensions || true
+  '';
+
+  home.file = {
+    ".pi/agent/extensions/pi-permission-system/config.json".source =
+      json.generate "pi-permission-system-config.json" permissionConfig;
+
+    # White/clean theme matching the neovim colorscheme (tokyonight-day). The
+    # file name must equal the theme's `name` or pi will not hot-reload it.
+    ".pi/agent/themes/tokyonight-day.json".source = ./tokyonight-day.json;
+
+    # Custom footer + themed prompt editor (/footer toggles it).
+    ".pi/agent/extensions/status-footer.ts".source = ./status-footer.ts;
+  };
+}
