@@ -67,9 +67,11 @@ Long comment in `modules/core/packages.nix` explains why.
   directory; plain `pi` stays unsandboxed. Limits are fixed at launch, so
   approving a Pi prompt cannot get past them. Egress goes through nono's
   filtering proxy (network profile "developer" via the Nix-managed
-  `~/.config/nono/profiles/pi.json`, see `boxNetwork` in `mk-box.nix`): only
-  allowlisted domains work and direct `connect(2)` is denied for everything
-  but the proxy (including 127.0.0.1 and LAN). Per-invocation extras without a
+  `~/.config/nono/profiles/pi.json`, see `boxNetwork` in `mk-box.nix`): every
+  host is allowed through it, LAN included, but direct `connect(2)` is denied
+  for everything but the proxy (including 127.0.0.1 and raw TCP to the LAN).
+  The repo root and shared `.git` are readable from subdirectories and
+  worktrees. Per-invocation extras without a
   rebuild: `PI_BOX_ALLOW_DOMAINS` (proxy egress: hostnames, IP literals,
   `192.168.*` wildcards), `PI_BOX_CONNECT_PORTS` (raw-TCP dial ports, pair
   with a `no_proxy` IP entry in `boxNetwork`), `PI_BOX_OPEN_PORTS`

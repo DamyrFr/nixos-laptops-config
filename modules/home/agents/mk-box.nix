@@ -20,8 +20,8 @@ let
   #
   # nono's node-dev profile enables network_profile "developer": all egress
   # is routed through nono's local filtering proxy (it exports HTTP(S)_PROXY
-  # and NODE_USE_ENV_PROXY=1 to the child, so Node honours it), only
-  # allowlisted domains get CONNECT access, and direct connect(2) is denied
+  # and NODE_USE_ENV_PROXY=1 to the child, so Node honours it), this
+  # profile allows every host through it, and direct connect(2) is denied
   # for everything but the proxy itself - including 127.0.0.1 and LAN hosts.
   # Per-invocation extras are passed by the launcher via <PREFIX>_* env vars
   # (limits are fixed at launch; prompts inside the agent can never extend
@@ -30,29 +30,12 @@ let
     network_profile = "developer";
     # Multiplex concurrent LLM/subagent requests over one proxy connection.
     allow_http2 = true;
-    # Domains allowed through the proxy on top of the built-in "developer"
-    # allowlist (npm, GitHub, Anthropic, OpenRouter, cache.nixos.org, ...).
-    # LAN HTTP(S) hosts go here too: IP literals and 192.168.* wildcards are
-    # valid entries, traffic is tunnelled (no TLS interception on plain
-    # hostname entries).
-    allow_domain = [
-      "*.nixos.org" # channels.nixos.org (flake registry), tarballs, ...
-      "*.waays.eu"
-      "*.waays.fr"
-      "*.github.com"
-      "*.gitlab.com"
-      # pi-web-access (web_search) providers actually reachable without an
-      # API key: zero-config Exa MCP (mcp.exa.ai) plus its direct API, and
-      # the keyless fallbacks. Keyed providers (Brave, Tavily, Firecrawl,
-      # Jina, Kagi, Serper, ...) are deliberately NOT allowed: without a key
-      # in ~/.pi/agent/web-search.json they are never contacted. Add them
-      # here (or per-invocation via <PREFIX>_ALLOW_DOMAINS) if keys are set up.
-      "mcp.exa.ai"
-      "api.exa.ai"
-      "html.duckduckgo.com"
-      "degoog.org"
-      "api.keenable.ai"
-    ];
+    # Any host: web pages, search providers, all of GitHub, and every host on
+    # the LAN (names or IPs, any port). nono cannot limit this to GET: a "*"
+    # entry with `endpoints` rejects every host. Still refused: cloud metadata
+    # (169.254.169.254, nono's built-in deny list) and connections bypassing
+    # the proxy. Use deny_domain to carve out exceptions.
+    allow_domain = [ "*" ];
     # Client-side proxy bypass for raw-TCP LAN targets. A no_proxy entry (IP
     # literal or *.domain; bare multi-label hostnames and CIDR are rejected)
     # sends matching traffic direct; connect_port must then permit the port
@@ -77,6 +60,8 @@ in
       inherit name;
       description = "${title} (${name}-box): node-dev base plus network egress tuning";
     };
+    # Git config files (git itself is in the store).
+    groups.include = [ "git_config" ];
     network = boxNetwork;
   };
 
@@ -88,8 +73,8 @@ in
   # parents.
   #
   # Per-invocation network extras (space-separated, repeatable, no rebuild):
-  #   <PREFIX>_ALLOW_DOMAINS   egress through the proxy: hostnames, IP literals,
-  #                          wildcards (192.168.*, *.home.lan), URL path globs
+  #   <PREFIX>_ALLOW_DOMAINS   egress through the proxy; redundant while
+  #                          boxNetwork allows "*"
   #   <PREFIX>_CONNECT_PORTS   raw-TCP dials bypassing the proxy; pair with a
   #                          no_proxy entry in boxNetwork or traffic still
   #                          goes through the proxy and is dropped
@@ -115,13 +100,22 @@ in
       netFlags+=(--upstream-proxy "''$${prefix}_UPSTREAM_PROXY")
     fi
 
+    # Read the whole repo when launched from a subdirectory or a worktree
+    # (toplevel and shared .git), never $HOME or its parents.
+    repoFlags=()
+    for q in --show-toplevel --git-common-dir; do
+      d="$(${pkgs.git}/bin/git rev-parse --path-format=absolute "$q" 2>/dev/null)" || continue
+      case "$HOME/" in "''${d%/}"/*) continue ;; esac
+      repoFlags+=(--read "$d")
+    done
+
     exec ${pkgs.nono}/bin/nono run \
       --profile "$HOME/.config/nono/profiles/${name}.json" \
       --allow-cwd \
       --read /nix/store --read /run/current-system \
       --read /etc/profiles --read /etc/static \
       ${grants} \
-      "''${netFlags[@]}" \
+      "''${repoFlags[@]}" "''${netFlags[@]}" \
       -- ${command} "$@"
   '';
 }
