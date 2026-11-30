@@ -3,6 +3,7 @@
 {
   home-manager.users.${username} = { pkgs, ... }: {
     home.packages = with pkgs; [
+      waays-cli
       mattermost-desktop
       framework-tool
       framework-tool-tui

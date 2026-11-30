@@ -115,7 +115,8 @@
         "home-manager": "home-manager",
         "nixpkgs": "nixpkgs",
         "nixpkgs-unstable": "nixpkgs-unstable",
-        "sofka": "sofka"
+        "sofka": "sofka",
+        "waays-cli": "waays-cli"
       }
     },
     "sofka": {
@@ -138,6 +139,26 @@
         "owner": "nklmilojevic",
         "repo": "sofka",
         "type": "github"
+      }
+    },
+    "waays-cli": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796063425,
+        "narHash": "sha256-sSqp0+clA9dN48fsTUBwZDm1ZIUEwm0RadNj3gNjYBU=",
+        "ref": "refs/heads/main",
+        "rev": "d40a348c54c203fdd9cdbbea4fc36e4e8044bf5c",
+        "revCount": 51,
+        "type": "git",
+        "url": "ssh://git@git.waays.fr/waays/cli.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@git.waays.fr/waays/cli.git"
       }
     }
   },

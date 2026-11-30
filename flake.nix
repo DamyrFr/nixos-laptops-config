@@ -17,9 +17,14 @@
       url = "github:nklmilojevic/sofka";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Internal CLI; overlay applied only on lapwar (pro compute).
+    waays-cli = {
+      url = "git+ssh://git@git.waays.fr/waays/cli.git";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, disko, sofka }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, disko, sofka, waays-cli }:
   let
     # Makes pkgs.sofka available to every host and to home-manager
     # (useGlobalPkgs = true means it shares the system pkgs).
@@ -28,6 +33,11 @@
         sofka.overlays.default
         (import ./overlays/pi-coding-agent.nix)
       ];
+    };
+    # Same, but for waays-cli only (internal CLI). Imported by lapwar
+    # (pro compute) via modules/pro, never by ghost/dust.
+    proOverlays = {
+      nixpkgs.overlays = [ waays-cli.overlays.default ];
     };
   in {
     nixosConfigurations = {
@@ -73,6 +83,7 @@
         };
         modules = [
           overlays
+          proOverlays
           ./hosts/waays/configuration.nix
           ./hosts/waays/disko.nix
           disko.nixosModules.disko
