@@ -1,347 +1,252 @@
 # NixOS Configuration
 
-Personal NixOS configuration using flakes and home-manager.
+Personal, declarative NixOS configuration for several machines, built with
+flakes and home-manager.
 
-## Overview
+![GNOME desktop](./img/screen-demo.png)
 
-This repository contains declarative NixOS configurations for multiple machines, organized into modular components for easy maintenance and reusability.
+## Quick start
 
-![Gnome desktop](./img/screen-demo.png)
-
-## Machines
-
-| Host | User | Profile |
-|------|------|---------|
-| **ghost** | `damyr` | Desktop system |
-| **lapwar** | `thomas` | Work laptop (Waays) with professional tools |
-| **dust** | `damyr` | Secondary system, partitioned with disko |
-
-> Note: `lapwar` is built from `hosts/waays/` — the directory name and the
-> flake attribute differ.
-
-## Project Structure
-
-```
-.
-├── flake.nix                 # Main flake (hosts, inputs, sofka overlay)
-├── Makefile                  # check / build / update / clean targets
-├── AGENTS.md                 # Repo gotchas for AI agents
-├── hosts/                    # Host-specific configurations
-│   ├── ghost/
-│   │   ├── configuration.nix
-│   │   └── hardware-configuration.nix
-│   ├── waays/                # -> flake attribute `lapwar`
-│   │   ├── configuration.nix
-│   │   ├── disko.nix
-│   │   └── hardware-configuration.nix
-│   └── dust/
-│       ├── configuration.nix
-│       ├── disko.nix
-│       └── hardware-configuration.nix
-└── modules/                  # Modular configuration components
-    ├── core/                 # System-level configuration
-    │   ├── default.nix
-    │   ├── user.nix
-    │   ├── packages.nix
-    │   ├── security.nix
-    │   ├── services.nix
-    │   └── system.nix
-    ├── desktop/              # Desktop environments
-    │   ├── default.nix
-    │   ├── gnome.nix
-    │   └── hyprland.nix      # Present but not enabled (GNOME only)
-    ├── home/                 # Home-manager configurations
-    │   ├── default.nix
-    │   ├── home.nix          # Shell (zsh, starship, aliases) + user packages
-    │   ├── home-manager.nix
-    │   ├── agents/           # AI agents: shared rtk and nono box builder (mk-box.nix)
-    │   │   ├── claude/       # Claude Code, status line, claude-box
-    │   │   └── pi/           # Pi: settings, bash policy, pi-box, theme, extensions
-    │   ├── k9s.nix           # k9s with overridden python deps
-    │   ├── kitty.nix
-    │   ├── neovim.nix        # extraLuaConfig only; config synced from GitHub
-    │   └── zellij/           # Zellij module and config.kdl
-    └── pro/                  # Professional laptop config (lapwar only)
-        ├── default.nix
-        ├── git.nix           # Per-remote git identity (see below)
-        ├── packages.nix
-        └── ssh.nix
-```
-
-## Flake Inputs
-
-- **nixpkgs** — `nixos-unstable` (all hosts track unstable; no version pin)
-- **home-manager** — follows nixpkgs
-- **disko** — declarative partitioning (`lapwar` and `dust`)
-- **sofka** — upstream flake, exposed as an overlay (`pkgs.sofka`) on every host
-
-## Module Organization
-
-### Core Modules
-System-level configuration shared across all machines:
-- **user.nix** - User account configuration
-- **packages.nix** - Base system packages (also holds the git identity comment)
-- **security.nix** - Security settings (AppArmor, firewall, etc.)
-- **services.nix** - System services (daily auto-upgrade, GC, etc.)
-- **system.nix** - Basic system settings (timezone, locale, networking)
-
-### Desktop Modules
-Desktop environment configurations:
-- **gnome.nix** - GNOME desktop environment (enabled)
-- **hyprland.nix** - Hyprland window manager (exists, import commented out)
-
-### Home Modules
-User-level configurations via home-manager:
-- **home.nix** - Shell configuration (zsh, starship, aliases), git, user packages
-- **agents/** - AI coding agents: `rtk` and the shared nono sandbox builder (`mk-box.nix`)
-  - **claude/** - Claude Code, status line (`statusline.mjs`) and `claude-box` (`box.nix`)
-  - **pi/** - Pi: settings and permissions (`default.nix`), bash policy and its tests (`bash-policy.nix`), `pi-box` (`box.nix`)
-- **k9s.nix** - k9s (overrides `python311Packages.os-service-types` to add `typing-extensions`)
-- **kitty.nix** - Kitty terminal emulator
-- **neovim.nix** - Neovim (only injects `extraLuaConfig`; real config is synced at first login from `github.com/DamyrFr/neovim-config`)
-- **zellij/** - Zellij terminal multiplexer
-
-### Pro Modules
-Professional laptop configurations (lapwar only):
-- **packages.nix** - Professional tools (Framework utilities, Mattermost, etc.)
-- **git.nix** - Per-remote git identity (`lib.mkForce`)
-- **ssh.nix** - SSH configuration
-
-## Installation
-
-### Initial Setup
-
-1. Clone this repository:
 ```bash
 git clone <repository-url> ~/nixos-config
 cd ~/nixos-config
+sudo nixos-rebuild switch --flake ~/nixos-config#<host>   # ghost | lapwar | dust
 ```
 
-2. Stage new files — flakes only see `git add`-ed files:
-```bash
-git add <new-files>
+After the first build, `nixupgrade` rebuilds the current host (it uses
+`hostname`). Validate changes with `nix flake check` (or `make check`).
+
+> **Flakes only see tracked files.** `git add` any new file before building,
+> or the build will act as if it does not exist.
+
+## Machines
+
+| Host       | User     | Role                                  | Built from      | Disko |
+|------------|----------|---------------------------------------|-----------------|:-----:|
+| **ghost**  | `damyr`  | Personal desktop                      | `hosts/ghost/`  |       |
+| **dust**   | `damyr`  | Secondary personal machine            | `hosts/dust/`   |   ✓   |
+| **lapwar** | `thomas` | Work laptop (Waays), adds `modules/pro` | `hosts/waays/` |   ✓   |
+
+`lapwar` is built from `hosts/waays/`: the directory name and the flake
+attribute differ.
+
+## Flake inputs
+
+| Input              | Source                         | Used by                                   |
+|--------------------|--------------------------------|-------------------------------------------|
+| `nixpkgs`          | `nixos-unstable`               | all hosts                                 |
+| `nixpkgs-unstable` | `nixos-unstable`               | passed to modules as `pkgs-unstable`      |
+| `home-manager`     | nix-community (follows nixpkgs) | all hosts                                 |
+| `disko`            | nix-community (follows nixpkgs) | `dust`, `lapwar`                         |
+| `sofka`            | upstream flake + overlay       | all hosts (`pkgs.sofka`)                  |
+| `waays-cli`        | private, `git.waays.fr` (SSH)  | `lapwar` only (`pkgs.waays-cli`)          |
+
+Local overlays live in `overlays/`. `pi-coding-agent.nix` patches a nixpkgs
+packaging bug (missing `@earendil-works/pi-schema`); drop it once nixpkgs is
+fixed.
+
+## Layout
+
+```
+.
+├── flake.nix              # Inputs, overlays, the three hosts
+├── flake.lock             # Shared by every host
+├── Makefile               # check / update / build / clean
+├── AGENTS.md              # Non-obvious gotchas (read before big changes)
+├── overlays/              # Local package fixes
+├── hosts/<host>/          # configuration.nix, hardware-configuration.nix, disko.nix
+└── modules/
+    ├── core/              # System: user, packages, git, security, services, system
+    ├── desktop/           # GNOME (hyprland.nix present, not imported)
+    ├── home/              # home-manager
+    │   ├── home.nix       # zsh, starship, aliases, user packages (imported per host)
+    │   ├── agents/        # rtk + nono sandbox builder (mk-box.nix)
+    │   │   ├── claude/    # Claude Code, status line, claude-box
+    │   │   └── pi/        # Pi: settings, bash policy, pi-box, theme, extensions
+    │   ├── k9s.nix, kitty.nix, neovim.nix
+    │   └── zellij/
+    └── pro/               # lapwar only: work packages, git identity, ssh
 ```
 
-3. Build the configuration for your machine:
-```bash
-sudo nixos-rebuild switch --flake ~/nixos-config#<hostname>
-```
+`modules/home/default.nix` (kitty, home-manager settings) is a NixOS module;
+`modules/home/home.nix` is the home-manager user module, imported per host in
+`flake.nix`.
 
-Replace `<hostname>` with `ghost`, `lapwar`, or `dust`.
+## What you get
 
-### Using the Alias
+**System** (`modules/core`, `modules/desktop`)
+- GNOME with extensions (Vitals, Blur my Shell, Pop Shell…), Marble/Catppuccin themes
+- Zsh for the user, passwordless `sudo` for `wheel`
+- NetworkManager, systemd-resolved (Quad9 + Cloudflare), Tailscale, OpenVPN
+- Hardening: AppArmor, ClamAV daemon + updater, sysctl network hardening (ICMP echo ignored)
+- Podman (`docker` compat), libvirtd / virt-manager, smart-card GPG (pcscd)
+- Locale `en_US.UTF-8` with French formats, `fr` AZERTY keymap, Europe/Paris
 
-After the first rebuild, you can use the convenient alias:
-```bash
-nixupgrade
-```
+**User environment** (`modules/home`)
+- Zsh + starship, autosuggestions, syntax highlighting, direnv + nix-direnv
+- Kitty (One Light–style theme), Zellij, Neovim
+- DevOps: kubectl/kubecolor/kubectx, k9s, sofka, flux, helm, terraform/opentofu/terragrunt, packer
+- Languages: Python, Go, Ruby, PHP (+ yarn)
+- Containers: podman, podman-compose, buildah, dive
+- Security: `pass` with `pass-otp`, sops, git-crypt, `nono` sandbox
+- AI agents: Claude Code, Pi, `rtk` (see below)
 
-This automatically rebuilds the system for the current hostname.
+**Work laptop only** (`modules/pro`, `lapwar`)
+- `waays-cli`, Mattermost, 1Password, Framework tools, glab
+- AWS (`awscli2`, `aws-vault`), Google Cloud SDK (+ GKE auth), velero, vcluster, ansible
+- `openvpn3`, `psql`
 
-## Making Changes
+## AI coding agents
 
-### Adding System Packages
+Configured in `modules/home/agents/`.
 
-Edit `modules/core/packages.nix` and add packages to the `environment.systemPackages` list:
-```nix
-environment.systemPackages = with pkgs; [
-  # Your new package here
-  package-name
-];
-```
+- **Claude Code**: `~/.claude/settings.json` stays runtime-managed; each rebuild
+  only resets its `statusLine` key (one-line `statusline.mjs`). `rtk init -g`
+  installs the rtk hook.
+- **Pi**: fully declared through home-manager. `~/.pi/agent/settings.json` is a
+  store symlink, so `pi config` / `/settings` cannot persist changes: edit
+  `modules/home/agents/pi/default.nix` instead. Pi packages are pinned; bump the
+  version and rebuild to update.
+- **`claude-box` / `pi-box`**: run the agent under nono
+  from a project directory. Writes are limited to the project and the agent's
+  own state; all egress goes through nono's filtering proxy. Plain `claude` and
+  `pi` stay unsandboxed. Per-invocation extras (no rebuild needed):
 
-### Adding User Packages
+  | Variable suffix   | Effect                                   |
+  |-------------------|------------------------------------------|
+  | `_ALLOW_DOMAINS`  | extra proxy egress hosts                 |
+  | `_CONNECT_PORTS`  | raw-TCP dial ports                       |
+  | `_OPEN_PORTS`     | loopback connect + bind                  |
+  | `_LISTEN_PORTS`   | bind only                                |
+  | `_UPSTREAM_PROXY` | chain egress through an upstream proxy   |
 
-Edit `modules/home/home.nix` and add packages to the `home.packages` list:
-```nix
-home.packages = with pkgs; [
-  package-name
-];
-```
+  Prefix with `CLAUDE_BOX` or `PI_BOX`, e.g. `PI_BOX_OPEN_PORTS=3333 pi-box`.
 
-### Adding Professional Packages (lapwar only)
+See `AGENTS.md` for the full set of rules (what is runtime-managed, what not to
+reinstall, why Zellij's socket is never granted).
 
-Edit `modules/pro/packages.nix`:
-```nix
-home.packages = with pkgs; [
-  package-name
-];
-```
+## Git configuration
 
-### Modifying Shell Aliases
+Set system-wide in `modules/core/packages.nix`: `nvim` as editor, `pull.rebase`,
+`fetch.prune`, `push.autoSetupRemote`, aliases `lg` (graph log) and `am`
+(amend, no edit). `gpg.format = ssh`, but commit and tag signing are off.
 
-Edit the `shellAliases` section in `modules/home/home.nix`:
-```nix
-shellAliases = {
-  alias-name = "command";
-};
-```
+**Per-remote identity**, chosen via `includeIf "hasconfig:remote.*.url:…"`:
 
-## Features
+| Remote          | Identity |
+|-----------------|----------|
+| `github.com`    | DamyR    |
+| `git.waays.fr`  | tw       |
+| none matches    | DamyR on `ghost`/`dust`, tw on `lapwar` (`modules/pro/git.nix`) |
 
-### System Configuration
-- **OS**: NixOS (nixos-unstable channel)
-- **Shell**: Zsh with starship prompt
-- **Terminal**: Kitty with custom light theme
-- **Editor**: Neovim (config synced from github.com/DamyrFr/neovim-config)
-- **Desktop**: GNOME (Hyprland available but disabled)
-- **Security**: AppArmor, ClamAV, automatic updates
-- **Auto-upgrade**: daily, against the committed `flake.lock` (no auto-commit)
-- **Garbage Collection**: weekly, generations older than 7 days
-- **Boot**: systemd-boot, 5 entries kept
+> **Do not** set the default identity with an inline `[user]` section. NixOS's
+> `programs.git` renders sections alphabetically, so `[user]` would land after
+> the `[includeIf]` blocks and override them (Git is last-value-wins). Always
+> use `include.path`.
 
-### Development Tools
-- **Languages**: Python, Node.js, Go, Ruby
-- **DevOps**: kubectl, k9s, terraform, opentofu, helm
-- **Cloud**: Google Cloud SDK, OpenStack client, Scaleway CLI
-- **Containers**: Podman, buildah, podman-compose
-- **Virtualization**: virt-manager, vagrant
+## Common changes
 
-### Key Packages
-- `tree` - Directory structure visualization
-- `ripgrep` - Fast text search
-- `fzf` - Fuzzy finder
-- `kubectl` / `k9s` - Kubernetes management
-- `terraform` / `opentofu` - Infrastructure as Code
-- `pass` - Password manager, with `pass-otp` for 2FA codes
-- `claude-code` - AI development assistant
-- `pi-coding-agent` - AI coding agent (`pi`), configured in `modules/home/agents/pi/`
-- `rtk` - Command rewriter/optimizer, configured in `modules/home/agents/`
+| To change…                    | Edit                                              |
+|-------------------------------|---------------------------------------------------|
+| System packages               | `modules/core/packages.nix` → `environment.systemPackages` |
+| User packages                 | `modules/home/home.nix` → `home.packages`         |
+| Work-only packages            | `modules/pro/packages.nix`                        |
+| Shell aliases / env vars      | `modules/home/home.nix` → `shellAliases` / `sessionVariables` |
+| Terminal theme                | `modules/home/kitty.nix`                          |
+| GNOME extensions / themes     | `modules/desktop/gnome.nix`                       |
+| Agent settings                | `modules/home/agents/{claude,pi}/`                |
 
-### Professional Tools (lapwar)
-- `mattermost-desktop` - Team communication
-- `framework-tool` - Framework laptop utilities
-- `framework-tool-tui` - Framework laptop TUI
-- `crush` - Shell scripting helper
+Files such as `~/.zshrc`, `/etc/zshrc` or `~/.config/nvim/init.lua` are
+generated: edit the `.nix` source and rebuild, never the file. Neovim's real
+config is cloned at first login from
+[DamyrFr/neovim-config](https://github.com/DamyrFr/neovim-config);
+`modules/home/neovim.nix` only injects `require` calls.
 
-## Git Configuration
+### Switching to Hyprland
 
-The configuration includes global git settings:
-- **Editor**: neovim
-- **GPG Signing**: SSH key signing enabled
-- **Useful aliases**: `lg` (pretty log), `am` (amend)
-- **Pull strategy**: rebase
+`modules/desktop/hyprland.nix` exists but is not active. Uncomment its import in
+`modules/home/home.nix` (and adjust `modules/desktop/default.nix` if you want
+GNOME gone).
 
-### Per-Remote Identity
+### Adding a machine
 
-Git identity is selected per remote via `includeIf`:
-- `github.com` remotes → DamyR `<thomas@anvir.fr>`
-- `git.waays.fr` remotes → tw `<tg@waays.fr>`
+1. Create `hosts/<name>/` with `configuration.nix` and
+   `hardware-configuration.nix` (plus `disko.nix` for declarative partitioning).
+2. Add it to `nixosConfigurations` in `flake.nix`, copying an existing host:
 
-On `lapwar`, the default identity is overridden to tw via `modules/pro/git.nix`.
+   ```nix
+   <name> = nixpkgs.lib.nixosSystem {
+     system = "x86_64-linux";
+     specialArgs = {
+       username = "<user>";
+       hostname = "<name>";
+       pkgs-unstable = import nixpkgs-unstable {
+         system = "x86_64-linux";
+         config.allowUnfree = true;
+       };
+     };
+     modules = [
+       overlays
+       # proOverlays                   # work machines (needs waays-cli access)
+       ./hosts/<name>/configuration.nix
+       # ./hosts/<name>/disko.nix  disko.nixosModules.disko
+       ./modules/core
+       ./modules/desktop
+       ./modules/home
+       # ./modules/pro
 
-**Important**: the default identity must be set via `[include].path`, never an
-inline `[user]` section — the NixOS `programs.git` module renders sections
-alphabetically, so an inline `[user]` would always sort after `[includeIf]`
-blocks and clobber the per-remote identities (Git is last-value-wins).
+       home-manager.nixosModules.home-manager
+       {
+         home-manager.useGlobalPkgs = true;
+         home-manager.useUserPackages = true;
+         home-manager.backupFileExtension = "backup";
+         home-manager.extraSpecialArgs = { username = "<user>"; };
+         home-manager.users.<user> = import ./modules/home/home.nix;
+       }
+     ];
+   };
+   ```
 
-## Customization
-
-### Changing Theme
-The Kitty terminal uses a light theme (One Light inspired). To modify:
-```bash
-nvim modules/home/kitty.nix
-```
-
-### Changing Desktop Environment
-Currently configured for GNOME. To switch to Hyprland or add another DE, modify the imports in your host-specific configuration.
-
-### Adding a New Machine
-
-1. Create a new directory in `hosts/` (add `disko.nix` if the machine should be declaratively partitioned):
-```bash
-mkdir -p hosts/new-machine
-```
-
-2. Create `hosts/new-machine/configuration.nix` (and `hardware-configuration.nix`)
-
-3. Add the configuration to `flake.nix`:
-```nix
-new-machine = nixpkgs.lib.nixosSystem {
-  system = "x86_64-linux";
-  specialArgs = {
-    username = "your-username";
-    hostname = "new-machine";
-  };
-  modules = [
-    overlays
-    ./hosts/new-machine/configuration.nix
-    # ./hosts/new-machine/disko.nix      # + disko.nixosModules.disko
-    ./modules/core
-    ./modules/desktop
-    ./modules/home
-    # ./modules/pro                       # for work machines
-
-    home-manager.nixosModules.home-manager
-    {
-      home-manager.useGlobalPkgs = true;
-      home-manager.useUserPackages = true;
-      home-manager.backupFileExtension = "backup";
-      home-manager.extraSpecialArgs = {
-        username = "your-username";
-      };
-      home-manager.users.your-username = import ./modules/home/home.nix;
-    }
-  ];
-};
-```
+3. `git add` the new files, then `nix flake check` and build.
 
 ## Maintenance
 
-### Update Flake Inputs
-```bash
-nix flake update          # or: make nix-flake-update (also updates sofka)
-```
+| Task                 | Command                                                        |
+|----------------------|----------------------------------------------------------------|
+| Validate             | `make check` (`nix flake check`)                               |
+| Update inputs        | `make nix-flake-update`, then commit `flake.lock`              |
+| Rebuild current host | `nixupgrade`                                                   |
+| Rollback             | `sudo nixos-rebuild switch --rollback`                         |
+| List generations     | `sudo nix-env --list-generations --profile /nix/var/nix/profiles/system` |
+| Manual GC            | `sudo nix-collect-garbage --delete-older-than 7d` (or `make nixos-clean` for everything) |
 
-The lock is shared across all hosts — bump inputs deliberately and commit.
-Daily auto-upgrade rebuilds against the committed lock without updating it.
-
-### Validate
-```bash
-nix flake check           # or: make check
-```
-
-### Garbage Collection
-Automatic garbage collection runs weekly, removing generations older than 7 days.
-
-Manual garbage collection:
-```bash
-sudo nix-collect-garbage --delete-older-than 7d
-```
-
-### List Generations
-```bash
-sudo nix-env --list-generations --profile /nix/var/nix/profiles/system
-```
-
-### Rollback
-```bash
-sudo nixos-rebuild switch --rollback
-```
+- **Updating inputs**: `waays-cli` is only reachable from `lapwar`. On other
+  hosts, `make nix-flake-update` updates every input except it and keeps its
+  locked revision. The lock is shared, so update deliberately and commit.
+- **Auto-upgrade** runs daily against the committed `flake.lock`: it never
+  updates the lock, commits or reboots.
+- **Garbage collection** runs weekly and removes generations older than 7 days;
+  systemd-boot keeps 5 entries.
+- The `nixos-build-waays` Makefile target is stale (no `#waays` attribute); use
+  `nixupgrade` or `nixos-rebuild … #lapwar`.
 
 ## Troubleshooting
 
-### Build Fails
-1. Ensure all files are tracked by git (flakes only include tracked files)
-2. Check for syntax errors in nix files
-3. Use `--show-trace` for detailed error messages:
-```bash
-sudo nixos-rebuild build --flake ~/nixos-config#<hostname> --show-trace
-```
-
-### Git Permission Issues
-If you encounter git permission errors:
-```bash
-sudo chown -R $USER:users ~/nixos-config/.git
-```
-
-## License
-
-Personal configuration - use at your own risk.
+- **File or option "missing" at build time**: the file is probably untracked.
+  `git add` it.
+- **Need more detail**:
+  `sudo nixos-rebuild build --flake ~/nixos-config#<host> --show-trace`
+- **Git permission errors in the repo** (after building as root):
+  `sudo chown -R $USER:users ~/nixos-config/.git`
+- **`EDITOR` is `nano` in systemd / non-zsh contexts**: home-manager only sets
+  `EDITOR=nvim` in zsh. Set `environment.variables.EDITOR` in `modules/core/`
+  to change it system-wide.
 
 ## Credits
 
-- NixOS: https://nixos.org
-- Home Manager: https://github.com/nix-community/home-manager
-- Disko: https://github.com/nix-community/disko
-- Sofka: https://github.com/nklmilojevic/sofka
+[NixOS](https://nixos.org) ·
+[Home Manager](https://github.com/nix-community/home-manager) ·
+[Disko](https://github.com/nix-community/disko) ·
+[Sofka](https://github.com/nklmilojevic/sofka)
+
+Personal configuration: use at your own risk.
