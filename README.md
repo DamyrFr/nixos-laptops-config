@@ -23,8 +23,8 @@ After the first build, `nixupgrade` rebuilds the current host (it uses
 
 | Host       | User     | Role                                  | Built from      | Disko |
 |------------|----------|---------------------------------------|-----------------|:-----:|
-| **ghost**  | `damyr`  | Personal desktop                      | `hosts/ghost/`  |       |
-| **dust**   | `damyr`  | Secondary personal machine            | `hosts/dust/`   |   ✓   |
+| **ghost**  | `damyr`  | Personal test                      | `hosts/ghost/`  |       |
+| **dust**   | `damyr`  | Main personal machine            | `hosts/dust/`   |   ✓   |
 | **lapwar** | `thomas` | Work laptop (Waays), adds `modules/pro` | `hosts/waays/` |   ✓   |
 
 `lapwar` is built from `hosts/waays/`: the directory name and the flake
