@@ -47,6 +47,7 @@
     k6
     clusterctl
     pre-commit
+    copier
 
     # Network tools
     nmap
@@ -70,6 +71,7 @@
 
     # Development tools
     git-crypt
+    git-lfs
     pre-commit
     automake
     autoconf
