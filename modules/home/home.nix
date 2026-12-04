@@ -278,7 +278,7 @@
       soro = "sofka --readonly";
       kb = "kubectl kustomize --load-restrictor LoadRestrictionsNone  ./";
       fs = "flux get all -A --status-selector ready=false";
-      nixupgrade = "sudo nixos-rebuild switch --upgrade --flake ~/nixos-config#`hostname`";
+      nixupgrade = "nixos-rebuild switch --upgrade --elevate=sudo --flake ~/nixos-config#`hostname`";
     };
   };
 
