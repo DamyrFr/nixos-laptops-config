@@ -55,7 +55,8 @@ Long comment in `modules/core/packages.nix` explains why.
   `/settings` cannot persist changes: edit the module instead. Pi packages are
   pinned (`npm:name@x.y.z`); bump the version and rebuild to update.
   `extensions/pi-permission-system/config.json` (@gotgenes/pi-permission-system
-  policy), `themes/` and `extensions/status-footer.ts` are also written by the module. `auth.json`, `mcp.json`, `trust.json`, `models.json`,
+  policy), `themes/`, `extensions/status-footer.ts` and `skills/grill-me` +
+  `skills/grilling` (pinned `mattpocock/skills`) are also written by the module. `auth.json`, `mcp.json`, `trust.json`, `models.json`,
   `npm/` and `sessions/` stay runtime-managed. MCP uses Pi's built-in
   support (`pi mcp add`, user-level `~/.pi/agent/mcp.json`); do not
   reinstall `pi-mcp-adapter`, which would replace it. The `piPackages`

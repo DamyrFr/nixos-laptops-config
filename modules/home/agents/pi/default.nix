@@ -6,6 +6,15 @@ let
 
   json = pkgs.formats.json { };
 
+  # Matt Pocock's skills (github.com/mattpocock/skills), pinned. Bump `rev`
+  # and `hash` to update.
+  mattpocockSkills = pkgs.fetchFromGitHub {
+    owner = "mattpocock";
+    repo = "skills";
+    rev = "9169c92c5e536f285f006f878095963b4afc675e";
+    hash = "sha256-s94/7q35fb6EYrElqOZpOhc2SgxzG1WYgCCIiya75yM=";
+  };
+
   # Secrets no agent tool may read or write (Pi path rules).
   secretPaths = map (p: "${config.home.homeDirectory}/${p}") [
     ".ssh/*"
@@ -49,6 +58,8 @@ let
       # Asking the user something is not a mutation (pi-goal-x).
       goal_question = "allow";
       goal_questionnaire = "allow";
+      # Same for pi-ask-user.
+      ask_user = "allow";
       # codemode scripts can call every other tool, including MCP ones.
       # Approved by the "pi-box" link when sandboxed, like ctx_execute*.
       codemode = "ask";
@@ -106,9 +117,6 @@ in
       enabledModels = [
         "openrouter/z-ai/glm-5.3"
         "openrouter/anthropic/claude-opus-5.5"
-        "anthropic/claude-sonnet-5-5"
-        "anthropic/claude-haiku-5-5"
-        "anthropic/claude-fable-5-1"
       ];
       showCacheMissNotices = true;
 
@@ -133,6 +141,8 @@ in
         "npm:pi-notify@1.4.0"
         # Agent loop extension: /loop goal, /loop passes, /loop pipeline.
         "npm:pi-agent-loop@0.1.1"
+        # Interactive `ask_user` tool (select, multi-select, freeform).
+        "npm:pi-ask-user@0.17.2"
       ];
     };
   };
@@ -158,5 +168,10 @@ in
 
     # Lets code execution tools skip the prompt under pi-box.
     ".pi/agent/extensions/box-authorizer.ts".source = ./box-authorizer.ts;
+
+    # /skill:grill-me: interview that stress-tests a plan. It only loads
+    # `grilling`, which holds the actual instructions, so both are needed.
+    ".pi/agent/skills/grill-me".source = "${mattpocockSkills}/skills/productivity/grill-me";
+    ".pi/agent/skills/grilling".source = "${mattpocockSkills}/skills/productivity/grilling";
   };
 }
