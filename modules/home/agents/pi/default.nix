@@ -129,15 +129,34 @@ in
       terminal.showTerminalProgress = true;
 
       # Per-agent model overrides for pi-subagents.
-      subagents.agentOverrides = {
-        reviewer = {
-          model = "openrouter/anthropic/claude-opus-5.5";
-          thinking = "high";
+      subagents = {
+        agentOverrides = {
+          reviewer = {
+            model = "openrouter/anthropic/claude-sonnet-5.5";
+            thinking = "high";
+          };
+          oracle = {
+            model = "openrouter/anthropic/claude-opus-5.5";
+            thinking = "medium";
+          };
+          scout = {
+            model = "openrouter/deepseek/deepseek-v4-flash";
+            thinking = "low";
+          };
+          verifier = {
+            model = "openrouter/deepseek/deepseek-v4-pro";
+            thinking = "low";
+          };
         };
-        worker.model = "openrouter/z-ai/glm-5.3";
-        scout = {
-          model = "openrouter/deepseek/deepseek-v4-flash";
-          thinking = "low";
+        maxThinking = "xhigh";
+        modelScope = {
+          enforce = true;
+          allow = [
+            "inherit"
+            "openrouter/anthropic/*"
+            "openrouter/z-ai/*"
+            "openrouter/deepseek/*"
+          ];
         };
       };
 
