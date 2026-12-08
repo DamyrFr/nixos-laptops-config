@@ -128,6 +128,19 @@ in
       collapseChangelog = true;
       terminal.showTerminalProgress = true;
 
+      # Per-agent model overrides for pi-subagents.
+      subagents.agentOverrides = {
+        reviewer = {
+          model = "openrouter/anthropic/claude-opus-5.5";
+          thinking = "high";
+        };
+        worker.model = "openrouter/z-ai/glm-5.3";
+        scout = {
+          model = "openrouter/deepseek/deepseek-v4-flash";
+          thinking = "low";
+        };
+      };
+
       packages = [
         # Pi-native RTK rewriter; replaces `rtk init --agent pi`.
         "npm:pi-rtk-optimizer@0.9.0"
