@@ -9,6 +9,12 @@
 # merges the `waays` key into the existing file with jq (creating the file if
 # missing) and leaves every other server entry (e.g. onyx) untouched.
 # A rebuild re-asserts the `waays` entry; manual edits to *other* keys survive.
+#
+# NOTE: this file is evaluated at the *NixOS* level (imported by
+# modules/pro/default.nix), so the outer `lib` is nixpkgs lib: it has no
+# `lib.hm`. The submodule under home-manager.users.<name> is evaluated by
+# home-manager's module system, whose `lib` carries `hm.dag` - take it from
+# the inner function arguments, like any module imported through home.nix.
 let
   # OAuth keys mirror Claude Code's format; `scopes` becomes `scope` in pi.
   waaysMcp = {
@@ -21,12 +27,14 @@ let
       scope = "openid profile email";
     };
   };
+  # `entry=...` in the activation script.
+  waaysMcpJson = builtins.toJSON waaysMcp;
 in
 {
-  home-manager.users.${username} = {
+  home-manager.users.${username} = { lib, pkgs, ... }: {
     home.activation.piMcpWaays = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       mcp_json="$HOME/.pi/agent/mcp.json"
-      entry='${builtins.toJSON waaysMcp}'
+      entry='${waaysMcpJson}'
       if [ ! -f "$mcp_json" ]; then
         $DRY_RUN_CMD echo '{"mcpServers":{}}' > "$mcp_json"
       fi
