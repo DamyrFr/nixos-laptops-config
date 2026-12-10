@@ -17,6 +17,16 @@
   grants,
   # Shell run before the sandbox starts.
   setup ? "",
+  # --- Sandbox notice (see `notice` below) ---
+  # Agent flag that appends text to its system prompt.
+  promptFlag ? "--append-system-prompt",
+  # Agent-specific writable paths, as shown to the agent.
+  noticeFiles,
+  # Extra agent-specific notice line (permission behaviour).
+  noticeExtra ? "",
+  # First arguments that are agent subcommands (`pi list`): no notice then,
+  # the agent would read the flag before them as a prompt.
+  subcommands ? [ ],
 }:
 
 let
@@ -54,6 +64,23 @@ let
     # Ports the agent itself may listen on (bind only).
     listen_port = [ ];
   };
+
+  # Fixed ports of boxNetwork, as shell words for the notice.
+  ports = l: lib.concatMapStringsSep " " toString l;
+
+  # --- Sandbox notice ------------------------------------------------------
+  #
+  # Appended to the agent's system prompt so it recognizes sandbox denials
+  # and reports them instead of retrying or working around them. Purely
+  # advisory: nono enforces the limits whatever the agent reads. Built by the
+  # launcher from boxNetwork plus this run's <PREFIX>_* extras, so it states
+  # the limits actually in force. Keep it short and factual.
+  notice = ''
+    You run inside a nono sandbox (${name}-box, Landlock). Its limits were fixed at launch; approving a permission prompt cannot extend them.
+    - Files: writable are the launch directory ($PWD), ${noticeFiles} and $TMPDIR. The git repo root and its .git are readable. The rest of $HOME is not accessible; credentials, shell configs and history are denied, and some dangerous commands are blocked.
+    - Network: HTTP(S) only, through the proxy in HTTPS_PROXY/HTTP_PROXY (any host; cloud metadata denied). No direct TCP connects, not even to 127.0.0.1, and no DNS. Loopback ports open: $openPorts. Ports you may listen on: $listenPorts. Raw-TCP ports bypassing the proxy: $connectPorts.
+    - git push is blocked: commit locally and ask the user to push from outside the sandbox.
+    ${lib.optionalString (noticeExtra != "") "- ${noticeExtra}\n"}- EACCES/EPERM, a refused connection or a blocked command means the sandbox stopped it. Do not retry it or work around it (other paths, scripts, raw sockets): tell the user what was blocked and what would allow it (a ${prefix}_* variable at launch, e.g. ${prefix}_OPEN_PORTS, or a config change).'';
 in
 {
   # Installed to ~/.config/nono/profiles/<name>.json; home-manager writes it
@@ -86,6 +113,9 @@ in
   #   <PREFIX>_LISTEN_PORTS    ports the agent itself may bind
   #   <PREFIX>_UPSTREAM_PROXY  chain all egress through an upstream proxy
   #                          (host:port; e.g. a corporate proxy)
+  #
+  # The sandbox notice (see `notice`) goes before the user's arguments,
+  # except when the first one is an agent subcommand.
   launcher = pkgs.writeShellScriptBin "${name}-box" ''
     case "$HOME/" in
       "''${PWD%/}"/*)
@@ -114,6 +144,15 @@ in
       repoFlags+=(--read "$d")
     done
 
+    # Normalized port list for the notice, "none" when empty.
+    portList() { local s="$*"; echo "''${s:-none}"; }
+    openPorts="$(portList ${ports boxNetwork.open_port} ''${${prefix}_OPEN_PORTS:-})"
+    listenPorts="$(portList ${ports boxNetwork.listen_port} ''${${prefix}_LISTEN_PORTS:-})"
+    connectPorts="$(portList ${ports boxNetwork.connect_port} ''${${prefix}_CONNECT_PORTS:-})"
+    promptArgs=(${promptFlag} "${notice}")
+    ${lib.optionalString (subcommands != [ ]) ''
+      case "''${1:-}" in ${lib.concatStringsSep "|" subcommands}) promptArgs=() ;; esac
+    ''}
     exec ${pkgs.nono}/bin/nono run \
       --profile "$HOME/.config/nono/profiles/${name}.json" \
       --allow-cwd \
@@ -121,6 +160,6 @@ in
       --read /etc/profiles --read /etc/static \
       ${grants} \
       "''${repoFlags[@]}" "''${netFlags[@]}" \
-      -- ${command} ${lib.escapeShellArgs args} "$@"
+      -- ${command} ${lib.escapeShellArgs args} "''${promptArgs[@]}" "$@"
   '';
 }

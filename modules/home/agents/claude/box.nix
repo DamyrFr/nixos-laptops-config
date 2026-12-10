@@ -35,6 +35,11 @@ let
     # and the no-push hook above still fires in bypass mode. The hook is the
     # only push barrier, and it fails closed (exit 2 blocks the call).
     args = [ "--permission-mode" "bypassPermissions" "--settings" boxSettings ];
+    # Sandbox notice (see ../mk-box.nix). No double quotes: it is embedded in
+    # a double-quoted shell string. Claude Code accepts global flags before a
+    # subcommand, so no `subcommands` skip list is needed.
+    noticeFiles = "~/.claude, ~/.claude.json, ~/.npm (~/.config/rtk read-only)";
+    noticeExtra = "Permission prompts are off (bypassPermissions): the sandbox is the only limit, so stay within the task.";
     # ~/.claude.json sits in $HOME, so only the file itself is granted.
     grants = lib.concatStringsSep " " [
       ''--allow "$HOME/.claude"''

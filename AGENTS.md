@@ -93,6 +93,13 @@ Long comment in `modules/core/packages.nix` explains why.
   with a `no_proxy` IP entry in `boxNetwork`), `PI_BOX_OPEN_PORTS`
   (loopback connect+bind), `PI_BOX_LISTEN_PORTS` (bind only),
   `PI_BOX_UPSTREAM_PROXY` (chain egress through an upstream proxy).
+  Both boxes append a short sandbox notice to the agent's system prompt
+  (`notice` in `mk-box.nix`, built at launch from `boxNetwork` plus the
+  run's `*_PORTS` extras) so the agent reports denials instead of working
+  around them. It is advisory only; nono enforces. It is skipped when the
+  first argument is a Pi subcommand (`pi-box list`), since Pi would read the
+  flag before it as a prompt. Keep `noticeFiles`/`noticeExtra` free of
+  double quotes and in sync with `grants` when changing either.
 - `claude-box` (`modules/home/agents/claude/box.nix`) runs Claude Code the same way
   (same `mk-box.nix`, so the same network rules; extras are `CLAUDE_BOX_*`).
   Claude Code starts in `bypassPermissions` mode, so its own permission

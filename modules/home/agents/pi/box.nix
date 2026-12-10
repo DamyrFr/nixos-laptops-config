@@ -9,6 +9,12 @@ let
     # ~/.npm is npm's cache: without write access, `npm install` (pi package
     # installs) fails with EACCES inside the sandbox.
     grants = ''--allow "$HOME/.pi" --allow "$HOME/.npm"'';
+    # Sandbox notice (see ../mk-box.nix). No double quotes: it is embedded in
+    # a double-quoted shell string.
+    noticeFiles = "~/.pi, ~/.npm";
+    noticeExtra = "Pi's permission prompts still apply to redirects, .env, secrets/ and paths outside the project; other asks are approved automatically.";
+    # `pi <subcommand>` would read a preceding flag's value as a prompt.
+    subcommands = [ "install" "remove" "uninstall" "update" "list" "config" "auth" "mcp" ];
     # Extensions compile into $TMPDIR/jiti. Keep it private: plain `pi` runs
     # what is in /tmp/jiti outside the sandbox, so never grant that one.
     #
