@@ -2,12 +2,39 @@
 { pkgs, lib, ... }:
 
 let
+  # Box-only settings, passed with `--settings`: plain `claude` never loads
+  # them. The PreToolUse hook denies `git push` from inside the sandbox -
+  # hooks fire in every permission mode (also bypassPermissions), so the deny
+  # applies there too. ../no-push.mjs is shared with pi-box. The key below
+  # records the one-time acceptance of bypass mode so a boxed session does
+  # not stop on the warning dialog; if Claude Code ignores it from
+  # --settings, the dialog shows once and persists the same key itself.
+  boxSettings = (pkgs.formats.json { }).generate "claude-box-settings.json" {
+    skipDangerousModePermissionPrompt = true;
+    hooks.PreToolUse = [
+      {
+        matcher = "Bash|PowerShell";
+        hooks = [
+          {
+            type = "command";
+            command = "${pkgs.nodejs}/bin/node ${../no-push.mjs}";
+            timeout = 10;
+          }
+        ];
+      }
+    ];
+  };
+
   box = import ../mk-box.nix { inherit pkgs lib; } {
     name = "claude";
     prefix = "CLAUDE_BOX";
     title = "Claude Code";
     # rtk_state: history database of the `rtk hook claude` PreToolUse hook.
     groups = [ "claude_cache_linux" "rtk_state" ];
+    # No permission prompts inside the sandbox: nono confines the session,
+    # and the no-push hook above still fires in bypass mode. The hook is the
+    # only push barrier, and it fails closed (exit 2 blocks the call).
+    args = [ "--permission-mode" "bypassPermissions" "--settings" boxSettings ];
     # ~/.claude.json sits in $HOME, so only the file itself is granted.
     grants = lib.concatStringsSep " " [
       ''--allow "$HOME/.claude"''
@@ -17,11 +44,24 @@ let
     ];
     # Private temp dir: nono grants /tmp write-only, and Claude Code reads its
     # files back. Grants need existing paths, hence the mkdir and touch.
+    #
+    # The hardening loop runs outside the sandbox, before every launch:
+    # ~/.claude and the project dir are writable inside the box, so a boxed
+    # session could write {"disableAllHooks": true} into a settings file and
+    # drop the no-push hook from later sessions. Removing the key keeps the
+    # hook alive; other user choices in those files are left alone.
     setup = ''
       export TMPDIR="$HOME/.claude/box-tmp"
       export CLAUDE_CODE_TMPDIR="$TMPDIR"
       mkdir -p "$TMPDIR" "$HOME/.npm" "$HOME/.config/rtk"
       [ -e "$HOME/.claude.json" ] || echo '{}' > "$HOME/.claude.json"
+      for f in "$HOME/.claude/settings.json" ".claude/settings.json" ".claude/settings.local.json"; do
+        if [ -f "$f" ] && ${pkgs.jq}/bin/jq -e 'has("disableAllHooks")' "$f" >/dev/null 2>&1; then
+          ${pkgs.jq}/bin/jq 'del(.disableAllHooks)' "$f" > "$f.stripped" \
+            && mv "$f.stripped" "$f" \
+            || rm -f "$f.stripped"
+        fi
+      done
     '';
   };
 in

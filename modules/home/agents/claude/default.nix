@@ -14,6 +14,9 @@ let
       type = "command";
       command = "claude-statusline";
     };
+    # The bypass-mode acceptance (skipDangerousModePermissionPrompt) is NOT
+    # here: it lives in the claude-box --settings file (./box.nix), so plain
+    # claude keeps its own warning dialog.
   };
 in
 {

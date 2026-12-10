@@ -17,11 +17,28 @@ let
     # sandbox does not grant -> EACCES on every extension load. Redirect it
     # into ~/.pi (already granted) and keep it private: never share
     # ~/.cache/pi/jiti with plain `pi` outside the sandbox.
+    #
+    # ~/.pi is writable inside the sandbox, so a boxed session could replace
+    # the permission-policy symlinks with its own files (taking effect on the
+    # next start). This runs outside the sandbox, before every launch: refuse
+    # to start unless each guard file exists and points into the nix store;
+    # a rebuild (home-manager activation) restores them.
     setup = ''
       export TMPDIR="$HOME/.pi/box-tmp"
       mkdir -p "$TMPDIR"
       export XDG_CACHE_HOME="$HOME/.pi/box-tmp/cache"
       mkdir -p "$XDG_CACHE_HOME"
+      for f in extensions/box-authorizer.ts lib/no-push.mjs extensions/pi-permission-system/config.json; do
+        p="$HOME/.pi/agent/$f"
+        if [ ! -L "$p" ]; then
+          echo "pi-box: $p is missing or not a symlink (tampered or not activated); run a rebuild to restore it" >&2
+          exit 1
+        fi
+        case "$(readlink -f "$p")" in
+          /nix/store/*) ;;
+          *) echo "pi-box: $p does not point into /nix/store; run a rebuild to restore it" >&2; exit 1 ;;
+        esac
+      done
     '';
   };
 in

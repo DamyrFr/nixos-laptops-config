@@ -1,9 +1,17 @@
 /**
  * "pi-box" link of the pi-permission-system authorizer chain, installed by
- * modules/home/agents/pi/default.nix. Under pi-box (PI_BOX=1, set by the launcher) it
- * approves the code execution tools, since nono confines what they run. In
- * plain pi it defers, so they still prompt. It only sees "ask" verdicts: denies
- * and path rules stand.
+ * modules/home/agents/pi/default.nix. Under pi-box (PI_BOX=1, set by the
+ * launcher) it approves every ask that reaches the chain: nono confines the
+ * session, so a prompt adds nothing the sandbox does not already enforce.
+ * Two exceptions:
+ *  - Policy denies (sudo, force push, secret paths, ...) never reach the
+ *    chain and stand unchanged.
+ *  - `git push` is denied (./no-push.mjs, shared with claude-box): push from
+ *    an unsandboxed session.
+ * The permission package's delegation envelope (authority/delegation-
+ * envelope.ts) caps any link's `allow` on the `path` family and
+ * `external_directory`, so those asks still prompt under pi-box by design.
+ * In plain pi this link defers, so asks prompt exactly as before.
  */
 
 import { join } from "node:path";
@@ -11,15 +19,66 @@ import { pathToFileURL } from "node:url";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-const CODE_TOOLS = new Set(["codemode", "ctx_execute", "ctx_execute_file", "ctx_batch_execute"]);
+// The ask as this link reads it: only the fields the push check needs. The
+// real PromptPermissionDetails (authority/permission-prompter.ts) has more.
+interface AskDetails {
+  accessIntent?: {
+    surface?: string;
+    matchValues?: string[];
+    askingUnits?: { command?: string }[];
+  };
+  command?: string;
+  toolInputPreview?: string;
+  payload?: {
+    request?: { value?: string };
+    evidence?: { text?: string }[];
+  };
+}
 
-export async function authorize(details: { accessIntent?: { surface?: string } }) {
-  // The surface the rule fired on, not the tool name: a path or
-  // external_directory ask raised by one of these tools must still prompt.
-  const surface = details.accessIntent?.surface;
-  return process.env.PI_BOX === "1" && surface !== undefined && CODE_TOOLS.has(surface)
-    ? { kind: "allow" as const }
-    : { kind: "defer" as const };
+// Loaded from ~/.pi/agent/lib/no-push.mjs in the permissions:ready handler:
+// this file is a store symlink (its realpath sits alone in /nix/store), so a
+// static relative import cannot resolve - only absolute, like service.ts
+// below. Fail-safe: while it is not loaded, this link defers (asks prompt).
+let mentionsGitPush: ((command: string) => boolean) | undefined;
+
+function isGitPushAsk(details: AskDetails, check: (command: string) => boolean): boolean {
+  const intent = details.accessIntent;
+  const texts: string[] = [];
+  // A bash ask names the chain winner in matchValues and every asking unit
+  // in askingUnits (absent when the whole command is the value).
+  if (intent?.surface === "bash") {
+    texts.push(...(intent.matchValues ?? []));
+    for (const unit of intent.askingUnits ?? []) {
+      if (unit.command) texts.push(unit.command);
+    }
+  }
+  // Other asks (tool calls, opaque bash wrappers): the whole command, when
+  // available, and the model-visible previews as a fail-closed net.
+  texts.push(details.command ?? "", details.toolInputPreview ?? "");
+  const request = details.payload?.request;
+  if (request?.value) texts.push(request.value);
+  for (const evidence of details.payload?.evidence ?? []) {
+    if (evidence.text) texts.push(evidence.text);
+  }
+  // check already splits chains into units; every candidate text is
+  // checked, since approving an ask runs the whole tool call.
+  return texts.some(check);
+}
+
+export async function authorize(details: AskDetails) {
+  // Not sandboxed, or the push check could not be loaded: prompts stay
+  // (fail-safe: the link grants nothing it cannot check).
+  const check = process.env.PI_BOX === "1" ? mentionsGitPush : undefined;
+  if (!check) return { kind: "defer" as const };
+  if (isGitPushAsk(details, check)) {
+    return {
+      kind: "deny" as const,
+      reason:
+        "git push (or an unrecognizable git command) is not allowed inside pi-box; push from an unsandboxed session",
+    };
+  }
+  // nono confines whatever runs, so no prompt is needed.
+  return { kind: "allow" as const };
 }
 
 export default function (pi: ExtensionAPI) {
@@ -30,10 +89,19 @@ export default function (pi: ExtensionAPI) {
     const { sessionId } = data as { sessionId: string | null };
     if (dispose || !sessionId) return;
     void (async () => {
-      // This file is a store symlink, so the package cannot be resolved by name.
-      const service = join(getAgentDir(), "npm/node_modules/@gotgenes/pi-permission-system/src/service.ts");
-      const { getPermissionsService } = await import(pathToFileURL(service).href);
+      const agentDir = getAgentDir();
+      // Both imports are absolute: these files and this file are store
+      // symlinks, so nothing can be resolved by name or relatively.
+      const [{ getPermissionsService }, pushCheck] = await Promise.all([
+        import(
+          pathToFileURL(
+            join(agentDir, "npm/node_modules/@gotgenes/pi-permission-system/src/service.ts"),
+          ).href
+        ),
+        import(pathToFileURL(join(agentDir, "lib/no-push.mjs")).href),
+      ]);
       if (dispose) return;
+      mentionsGitPush = pushCheck.mentionsGitPush;
       dispose = getPermissionsService(sessionId)?.registerAuthorizer("pi-box", authorize);
     })().catch((error) => console.error("pi-box authorizer not registered:", error));
   });

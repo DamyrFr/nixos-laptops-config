@@ -73,9 +73,21 @@ Long comment in `modules/core/packages.nix` explains why.
   for everything but the proxy (including 127.0.0.1 and raw TCP to the LAN).
   The repo root and shared `.git` are readable from subdirectories and
   worktrees. Read-only git/gh/shell commands and web tools skip Pi's prompt
-  (`readCmds` in `modules/home/agents/pi/bash-policy.nix`). Code execution tools (`codemode`,
-  `ctx_execute*`) skip it under `pi-box` only, through the `pi-box` authorizer
-  (`modules/home/agents/pi/box-authorizer.ts`). Per-invocation extras without a
+  (`readCmds` in `modules/home/agents/pi/bash-policy.nix`). Under `pi-box` the
+  `pi-box` authorizer link (`modules/home/agents/pi/box-authorizer.ts`)
+  approves every ask that reaches it, since nono confines the session (MCP
+  calls included); the permission package's delegation envelope still
+  prompts for the `path` family (redirects, `.env`, `secrets/`) and
+  `external_directory`. Policy denies (sudo, force push, secret paths, ...)
+  stand unchanged. The one rule the link enforces itself: no `git push` from
+  inside the sandbox (`modules/home/agents/no-push.mjs`, shared with
+  claude-box; case tables run as the flake's `no-push` check) - push from an
+  unsandboxed session. The check is textual and fail-closed, so
+  unrecognized git subcommands are denied too; a determined adversary can
+  still push through indirection (scripts, helper files, exotic shell
+  spellings), so treat the box as a workflow guard, not a credential
+  boundary. The launcher refuses to start if the permission-policy symlinks
+  were replaced (`setup` in `modules/home/agents/pi/box.nix`). Per-invocation extras without a
   rebuild: `PI_BOX_ALLOW_DOMAINS` (proxy egress: hostnames, IP literals,
   `192.168.*` wildcards), `PI_BOX_CONNECT_PORTS` (raw-TCP dial ports, pair
   with a `no_proxy` IP entry in `boxNetwork`), `PI_BOX_OPEN_PORTS`
@@ -83,7 +95,14 @@ Long comment in `modules/core/packages.nix` explains why.
   `PI_BOX_UPSTREAM_PROXY` (chain egress through an upstream proxy).
 - `claude-box` (`modules/home/agents/claude/box.nix`) runs Claude Code the same way
   (same `mk-box.nix`, so the same network rules; extras are `CLAUDE_BOX_*`).
-  Claude Code's own permission prompts still apply inside. `~/.claude` and
+  Claude Code starts in `bypassPermissions` mode, so its own permission
+  prompts do not apply inside (nono confines the session); a PreToolUse hook
+  (box-only settings file passed via `--settings`, script in
+  `modules/home/agents/no-push.mjs`) still denies `git push` there - hooks
+  fire in every permission mode. The hook fails closed (unreadable input
+  blocks the call), and the launcher strips `disableAllHooks` from the
+  writable settings files before each start so a boxed session cannot drop
+  the hook for later sessions. `~/.claude` and
   `~/.claude.json` are shared with plain `claude` and writable, so a boxed
   session can change the hooks and settings that unboxed sessions run.
 - `~/.claude/settings.json` is runtime-managed, but the `claudeSettings`

@@ -9,6 +9,8 @@
   # Human-readable agent name, for the profile description.
   title,
   command ? name,
+  # Extra arguments passed to the agent, before the user's own.
+  args ? [ ],
   # Extra nono security groups.
   groups ? [ ],
   # Extra nono grant flags (shell words, expanded by the launcher).
@@ -119,6 +121,6 @@ in
       --read /etc/profiles --read /etc/static \
       ${grants} \
       "''${repoFlags[@]}" "''${netFlags[@]}" \
-      -- ${command} "$@"
+      -- ${command} ${lib.escapeShellArgs args} "$@"
   '';
 }

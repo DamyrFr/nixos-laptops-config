@@ -40,6 +40,21 @@
       nixpkgs.overlays = [ waays-cli.overlays.default ];
     };
   in {
+    # `nix flake check` / `make check` run the no-push test tables at build
+    # time. Both files are copied into one directory: each is a standalone
+    # store path, so the test's relative import of no-push.mjs would not
+    # resolve otherwise (same trap as the pi extension symlink).
+    checks.x86_64-linux.no-push =
+      let
+        pkgs = import nixpkgs { system = "x86_64-linux"; };
+      in
+      pkgs.runCommand "no-push-test" { } ''
+        mkdir -p $out
+        cp ${./modules/home/agents/no-push.mjs} $out/no-push.mjs
+        cp ${./modules/home/agents/no-push.test.mjs} $out/no-push.test.mjs
+        ${pkgs.nodejs}/bin/node $out/no-push.test.mjs
+      '';
+
     nixosConfigurations = {
       ghost = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";

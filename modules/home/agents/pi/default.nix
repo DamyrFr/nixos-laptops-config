@@ -34,7 +34,10 @@ let
   # fallback that sorts after them.
   # An invalid global config drops all these rules, so keep it schema-valid.
   permissionConfig = {
-    # ./box-authorizer.ts: allows code execution under pi-box only.
+    # ./box-authorizer.ts: under pi-box, approves every ask that reaches the
+    # chain (nono confines the session) except git push, which it denies;
+    # defers in plain pi. The package's delegation envelope still prompts
+    # for the path family and external_directory under pi-box.
     authorizerChain = [ "pi-box" ];
     # Paths named by read commands only consult the read rules.
     inherit (bash) commandEffects;
@@ -60,8 +63,8 @@ let
       goal_questionnaire = "allow";
       # Same for pi-ask-user.
       ask_user = "allow";
-      # codemode scripts can call every other tool, including MCP ones.
-      # Approved by the "pi-box" link when sandboxed, like ctx_execute*.
+      # codemode scripts can call every other tool, including MCP ones;
+      # sandboxed sessions auto-approve it like every other ask.
       codemode = "ask";
       # Applies to file tools and to paths named in bash commands. .env files
       # ask even inside the project.
@@ -198,8 +201,13 @@ in
     # Custom footer + themed prompt editor (/footer toggles it).
     ".pi/agent/extensions/status-footer.ts".source = ./status-footer.ts;
 
-    # Lets code execution tools skip the prompt under pi-box.
+    # Under pi-box, approves every ask except git push (see ./box-authorizer.ts).
     ".pi/agent/extensions/box-authorizer.ts".source = ./box-authorizer.ts;
+
+    # The git push check ./box-authorizer.ts imports, shared with claude-box
+    # (../no-push.mjs). In ~/.pi/agent/lib, outside extension auto-discovery,
+    # so pi never loads it as an extension.
+    ".pi/agent/lib/no-push.mjs".source = ../no-push.mjs;
 
     # /skill:grill-me: interview that stress-tests a plan. It only loads
     # `grilling`, which holds the actual instructions, so both are needed.
