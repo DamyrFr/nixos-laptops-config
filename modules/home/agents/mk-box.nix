@@ -60,7 +60,8 @@ let
     connect_port = [ ];
     # Loopback TCP IPC (connect+bind), e.g. an HTTP MCP server on
     # 127.0.0.1:3333. Without entries even localhost connects are denied.
-    open_port = [ ];
+    # 8085: OAuth sign-in callback listener (bind + local fetch).
+    open_port = [ 8085 ];
     # Ports the agent itself may listen on (bind only).
     listen_port = [ ];
   };
