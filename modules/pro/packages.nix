@@ -1,7 +1,10 @@
-{ config, pkgs, pkgs-unstable, username, ... }:
+{ config, lib, pkgs, pkgs-unstable, username, ... }:
 
 {
   home-manager.users.${username} = { pkgs, ... }: {
+    # Pro host can reach git.waays.fr, so update every input incl. waays-cli.
+    programs.zsh.shellAliases.update-nix-full =
+      lib.mkForce "nh os switch --update ~/nixos-config";
     home.packages = with pkgs; [
       waays-cli
       mattermost-desktop

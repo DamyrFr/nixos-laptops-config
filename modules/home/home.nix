@@ -280,7 +280,9 @@
       fs = "flux get all -A --status-selector ready=false";
       nixupgrade = "nixos-rebuild switch --upgrade --elevate=sudo --flake ~/nixos-config#`hostname`";
       # nh defaults to the local hostname, so these work on every host.
-      update-nix-full = "nh os switch --update ~/nixos-config";
+      # Skips waays-cli: it is fetched over SSH from git.waays.fr, which only
+      # the pro host can reach. modules/pro overrides this to update everything.
+      update-nix-full = "nh os switch -U nixpkgs -U nixpkgs-unstable -U home-manager -U disko -U sofka ~/nixos-config";
       update-nix = "nh os switch ~/nixos-config";
     };
   };
