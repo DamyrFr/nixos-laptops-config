@@ -279,6 +279,9 @@
       kb = "kubectl kustomize --load-restrictor LoadRestrictionsNone  ./";
       fs = "flux get all -A --status-selector ready=false";
       nixupgrade = "nixos-rebuild switch --upgrade --elevate=sudo --flake ~/nixos-config#`hostname`";
+      # nh defaults to the local hostname, so these work on every host.
+      update-nix-full = "nh os switch --update ~/nixos-config";
+      update-nix = "nh os switch ~/nixos-config";
     };
   };
 

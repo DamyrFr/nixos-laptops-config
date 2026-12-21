@@ -85,12 +85,9 @@ let
     )
     ++ denyExtra;
 
-  # Read-only commands, allowed without a prompt. Each entry is expanded into
-  # `<cmd>` and `<cmd> *`, with and without rtk. Commands are matched one by
-  # one (the gate splits chains and substitutions), and the `path` and
-  # `external_directory` rules still apply to the files they name.
-  # Only list verbs that cannot mutate with extra arguments (hence no
-  # `git branch *`, `git tag *`, `gh api`, `find`, `sort`).
+  # Read-only commands, declared as readers for commandEffects below so the
+  # path rules treat the files they name as reads. Each entry is expanded with
+  # and without rtk; `cat`, `rg`, etc. are built in, except behind rtk.
   readCmds =
     map (v: "git ${v}") [
       "status" "log" "show" "diff" "blame" "grep" "shortlog" "describe"
@@ -108,31 +105,11 @@ let
     ]
     ++ [ "cat" "head" "tail" "ls" "wc" "grep" "rg" "stat" "pwd" "cd" ];
 
-  # Same, but only with these exact arguments: anything more could mutate.
-  readExact = map (v: "git ${v}") [
-    "branch" "branch -a" "branch -r" "branch -v" "branch -vv" "branch -av"
-    "branch --show-current" "remote" "remote -v" "tag" "tag --list" "reflog"
-  ];
-
-  # Options that make a read command write a file or run a program, and
-  # spellings that could hide them, go back to "ask". `<cmd>* ...` sorts after
-  # `<cmd> *` (space < "*"), so these win.
-  readGuards = [
-    " --ou*" # git --output
-    " --ext*" # git --ext-diff
-    " --op*" # git grep --open-files-in-pager
-    " --up*" # git ls-remote --upload-pack
-    " --exec*"
-    " --pre*" # rg --pre
-    " --hostname-bin*" # rg
-    " \"-*" " '-*" " -\"*" " -'*" " --\"*" " --'*" "\\*" "$*" "`*"
-  ];
-
   withRtk = cmds: cmds ++ map (c: "rtk ${c}") cmds;
 
   # The read subcommands above, declared as readers: without it the plugin
-  # treats the paths they name as possible writes, and `path_write` asks.
-  # `cat`, `rg`, etc. are built in, except behind rtk.
+  # treats the paths they name as possible writes, and the secret-path denies
+  # would have to be repeated on the write surface too.
   commandEffects =
     let
       declare = cmd:
@@ -153,17 +130,20 @@ let
       }
       (map declare declarable);
 
-  # Shared bash gate: ask by default, deny the list above, allow reads. Nix
-  # sorts keys and "*" sorts first, so the fallback comes first, then the deny
-  # rules (all start with "*" except sudo/doas), then the read rules.
+  # Shared bash gate: allow by default (basic actions need no validation;
+  # nono confines pi-box), then the deny list above, then the push ask. Nix
+  # sorts keys and "*" sorts first, so the fallback comes first.
+  #
+  # `git push` must stay an ask so ./box-authorizer.ts is consulted: it denies
+  # pushes inside pi-box via no-push.mjs, while plain pi still prompts. The
+  # pattern is spelled so it sorts BEFORE the force-push denies ("*git* push
+  # *--force*" etc.), letting a forced push be denied instead of asked.
+  askCmds = [ "*git *push*" ];
+
   bashPolicy =
-    { "*" = "ask"; }
+    { "*" = "allow"; }
     // lib.genAttrs denyCmds (_: "deny")
-    // lib.genAttrs (withRtk (readExact ++ readCmds ++ map (c: "${c} *") readCmds)) (_: "allow")
-    // lib.genAttrs
-      (lib.concatMap (c: map (g: "${c}*${g}") readGuards) (withRtk readCmds)
-        ++ withRtk [ "git grep* -*O*" ])
-      (_: "ask");
+    // lib.genAttrs askCmds (_: "ask");
 
   # Evaluate a command against bashPolicy like Pi does: split the chain, then
   # for each command glob on its whole string, last match in key order wins; the
@@ -193,8 +173,7 @@ let
       "gh pr view 12"
       "cat flake.nix"
       "rg foo modules"
-    ];
-    ask = [
+      # Formerly ask; now allowed (nono is the boundary in pi-box).
       "git branch -D main"
       "git tag v1"
       "git commit -m x"
@@ -208,7 +187,6 @@ let
       "git log $X"
       "rg --pre sh foo"
       "gh api repos/x/y"
-      "git push origin main"
       "kubectl get pods -A"
       "rtk kubectl get pods"
       "kubectl -n prod logs deploy/api"
@@ -225,6 +203,13 @@ let
       "rm -rf build"
       "rm -rf /tmp/x"
       "nix flake check"
+    ];
+    # Push stays an ask so pi-box's authorizer can deny it (no-push.mjs).
+    ask = [
+      "git push origin main"
+      "rtk git push"
+      "git -C repo push origin HEAD"
+      "cd repo && git push"
     ];
     deny = [
       "kubectl apply -f x.yaml"

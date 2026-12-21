@@ -8,10 +8,12 @@
  *    chain and stand unchanged.
  *  - `git push` is denied (./no-push.mjs, shared with claude-box): push from
  *    an unsandboxed session.
- * The permission package's delegation envelope (authority/delegation-
- * envelope.ts) caps any link's `allow` on the `path` family and
- * `external_directory`, so those asks still prompt under pi-box by design.
- * In plain pi this link defers, so asks prompt exactly as before.
+ * Basic access and actions are allowed outright by the policy config (see
+ * default.nix), so the asks that reach this link are `git push` (denied
+ * here) and unknown tools/framework fallbacks. The package's delegation
+ * envelope (authority/delegation-envelope.ts) cannot cap a policy `allow`,
+ * and the remaining asks are not on the excluded path surfaces. In plain pi
+ * this link defers, so asks prompt exactly as before.
  */
 
 import { join } from "node:path";

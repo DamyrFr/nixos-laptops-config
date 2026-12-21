@@ -72,17 +72,17 @@ Long comment in `modules/core/packages.nix` explains why.
   host is allowed through it, LAN included, but direct `connect(2)` is denied
   for everything but the proxy (including 127.0.0.1 and raw TCP to the LAN).
   The repo root and shared `.git` are readable from subdirectories and
-  worktrees. Read-only git/gh/shell commands and web tools skip Pi's prompt
-  (`readCmds` in `modules/home/agents/pi/bash-policy.nix`). Under `pi-box` the
-  `pi-box` authorizer link (`modules/home/agents/pi/box-authorizer.ts`)
-  approves every ask that reaches it, since nono confines the session (MCP
-  calls included); the permission package's delegation envelope still
-  prompts for the `path` family (redirects, `.env`, `secrets/`) and
-  `external_directory`. Policy denies (sudo, force push, secret paths, ...)
-  stand unchanged. The one rule the link enforces itself: no `git push` from
-  inside the sandbox (`modules/home/agents/no-push.mjs`, shared with
-  claude-box; case tables run as the flake's `no-push` check) - push from an
-  unsandboxed session. The check is textual and fail-closed, so
+  worktrees. Pi's permission gate allows basic access and actions without
+  prompting (`modules/home/agents/pi/default.nix` + `bash-policy.nix`: bash
+  default allow, `path`/`path_write`/`external_directory`/`codemode` allow,
+  writes and redirects allowed); only the hard denies remain (secret paths,
+  sudo, force push, destructive infra verbs). `git push` stays an ask so the
+  `pi-box` authorizer link (`modules/home/agents/pi/box-authorizer.ts`) is
+  consulted: it approves any remaining ask that reaches it (unknown
+  tools/MCP included), since nono confines the session. The one rule the link
+  enforces itself: no `git push` from inside the sandbox
+  (`modules/home/agents/no-push.mjs`, shared with claude-box; case tables run
+  as the flake's `no-push` check) - push from an unsandboxed session. The check is textual and fail-closed, so
   unrecognized git subcommands are denied too; a determined adversary can
   still push through indirection (scripts, helper files, exotic shell
   spellings), so treat the box as a workflow guard, not a credential

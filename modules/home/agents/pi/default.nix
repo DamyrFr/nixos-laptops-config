@@ -33,24 +33,31 @@ let
   # Nix sorts keys, so "*" always lands before the specific rules. Never add a
   # fallback that sorts after them.
   # An invalid global config drops all these rules, so keep it schema-valid.
+  #
+  # Basic access and actions are allowed without prompting: inside pi-box nono
+  # is the boundary, and plain pi has never had a sandbox to lean on. Only the
+  # hard denies stay (secret paths below, sudo/force push/destructive infra
+  # verbs in ./bash-policy.nix). `git push` stays an ask so ./box-authorizer.ts
+  # can deny it in pi-box and plain pi still prompts.
   permissionConfig = {
     # ./box-authorizer.ts: under pi-box, approves every ask that reaches the
     # chain (nono confines the session) except git push, which it denies;
-    # defers in plain pi. The package's delegation envelope still prompts
-    # for the path family and external_directory under pi-box.
+    # defers in plain pi. The package's delegation envelope cannot downgrade
+    # allows, so the path/external_directory surfaces are allowed outright
+    # here instead of asking.
     authorizerChain = [ "pi-box" ];
     # Paths named by read commands only consult the read rules.
     inherit (bash) commandEffects;
     permission = {
+      # Unknown tools/MCP: ask (auto-approved in pi-box, prompts in plain pi).
       "*" = "ask";
-      # Read-only tools: allowed.
+      # Read-only tools.
       read = "allow";
       grep = "allow";
       find = "allow";
       ls = "allow";
       tool_search = "allow";
-      # File mutations ask through `path_write` below; "ask" here as well would
-      # prompt twice for each call.
+      # File mutations are governed by the path rules below.
       write = "allow";
       edit = "allow";
       # Web search and page/GitHub fetches (pi-web-access).
@@ -63,34 +70,19 @@ let
       goal_questionnaire = "allow";
       # Same for pi-ask-user.
       ask_user = "allow";
-      # codemode scripts can call every other tool, including MCP ones;
-      # sandboxed sessions auto-approve it like every other ask.
-      codemode = "ask";
-      # Applies to file tools and to paths named in bash commands. .env files
-      # ask even inside the project.
-      path = {
-        "*" = "allow";
-        "*.env" = "ask";
-        "*.env.*" = "ask";
-        # Any folder named secrets, at any depth.
-        "*/secrets" = "ask";
-        "*/secrets/*" = "ask";
-      }
-      // lib.genAttrs secretPaths (_: "deny");
-      # Every write asks, including redirects: the bash gate matches commands
-      # without them, so `cat x > y` is only stopped here. Replaces the `path`
-      # verdicts for writes, hence the repeated denies. Computed targets
-      # (`> "$OUT"`) are not resolved by the plugin and escape this rule.
-      path_write = {
-        "*" = "ask";
-        "/dev/null" = "allow";
-      }
-      // lib.genAttrs secretPaths (_: "deny");
+      # codemode scripts can call every other tool, including MCP ones.
+      codemode = "allow";
+      # Applies to file tools and to paths named in bash commands. Everything
+      # is allowed except the secret paths; only the hard denies remain.
+      path = { "*" = "allow"; } // lib.genAttrs secretPaths (_: "deny");
+      # Bare `path` expands to both directions; the explicit path_write entries
+      # append after the sugar (last match wins), so the denies stay last.
+      path_write = { "*" = "allow"; } // lib.genAttrs secretPaths (_: "deny");
       # Loading/reading skills is not a mutation.
       skill."*" = "allow";
-      # Path protection: paths outside the session cwd ask.
-      external_directory = "ask";
-      # Command gate (./bash-policy.nix).
+      # Paths outside the session cwd are allowed (nono confines pi-box).
+      external_directory = "allow";
+      # Command gate (./bash-policy.nix): allow by default, deny list, push ask.
       bash = bash.policy;
     };
   };
@@ -116,10 +108,12 @@ in
       "$schema" = "https://pi.dev/schemas/settings.schema.json";
 
       defaultProvider = "openrouter";
-      defaultModel = "z-ai/glm-5.3";
+      defaultModel = "deepseek/deepseek-v4.1-flash-1214";
       enabledModels = [
+        "openrouter/deepseek/deepseek-v4.1-flash-1214"
         "openrouter/z-ai/glm-5.3"
         "openrouter/anthropic/claude-opus-5.5"
+        "openrouter/mistralai/mistral-5-flash"
       ];
       showCacheMissNotices = true;
 

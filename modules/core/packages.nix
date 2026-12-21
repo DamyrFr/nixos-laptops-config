@@ -62,6 +62,9 @@ in
     git
     gnumake
     gcc
+
+    # Nix helper (rebuild/clean/search frontend used by update-nix aliases)
+    nh
   ];
 
   # Enable GPG agent

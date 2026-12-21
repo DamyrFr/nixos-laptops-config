@@ -12,7 +12,7 @@ let
     # Sandbox notice (see ../mk-box.nix). No double quotes: it is embedded in
     # a double-quoted shell string.
     noticeFiles = "~/.pi, ~/.npm";
-    noticeExtra = "Pi's permission prompts still apply to redirects, .env, secrets/ and paths outside the project; other asks are approved automatically.";
+    noticeExtra = "Pi's permission gate allows basic access and actions without prompting; only hard denies (sudo, force push, destructive infra verbs, secret paths) and git push remain, and the sandbox is the real limit.";
     # `pi <subcommand>` would read a preceding flag's value as a prompt.
     subcommands = [ "install" "remove" "uninstall" "update" "list" "config" "auth" "mcp" ];
     # Extensions compile into $TMPDIR/jiti. Keep it private: plain `pi` runs
