@@ -109,7 +109,8 @@ Configured in `modules/home/agents/`.
   version and rebuild to update.
 - **`claude-box` / `pi-box`**: run the agent under nono
   from a project directory. Writes are limited to the project and the agent's
-  own state; all egress goes through nono's filtering proxy. Plain `claude` and
+  own state; all egress goes through nono's filtering proxy; Unix sockets
+  (D-Bus, systemd, Podman, libvirt, SSH/GPG agents) are blocked. Plain `claude` and
   `pi` stay unsandboxed. Per-invocation extras (no rebuild needed):
 
   | Variable suffix   | Effect                                   |
