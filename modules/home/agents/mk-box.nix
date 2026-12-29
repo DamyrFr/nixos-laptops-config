@@ -11,6 +11,9 @@
   command ? name,
   # Extra arguments passed to the agent, before the user's own.
   args ? [ ],
+  # Private temp dir, relative to $HOME: exported as TMPDIR, and the only
+  # place where the agent may create Unix sockets (see `boxSockets` below).
+  tmpDir,
   # Extra nono security groups.
   groups ? [ ],
   # Extra nono grant flags (shell words, expanded by the launcher).
@@ -66,6 +69,21 @@ let
     listen_port = [ ];
   };
 
+  # --- Unix sockets --------------------------------------------------------
+  #
+  # Neither the file grants nor the proxy rules cover connecting to a Unix
+  # socket. Unmediated, a boxed agent reaches the user systemd manager
+  # (`systemd-run --user`), Podman and libvirt, which all start processes
+  # OUTSIDE the sandbox, and the SSH/GPG agents, which sign with keys the box
+  # cannot read. So: default deny, plus this list. Never add the D-Bus,
+  # systemd, Podman, libvirt, SSH/GPG agent or Zellij sockets.
+  boxSockets = {
+    # Nix builds and store queries; user/group lookups.
+    unix_socket = [ "/nix/var/nix/daemon-socket/socket" "/run/nscd/socket" ];
+    # Sockets the agent and its children create for themselves.
+    unix_socket_subtree_bind = [ "$HOME/${tmpDir}" ];
+  };
+
   # Fixed ports of boxNetwork, as shell words for the notice.
   ports = l: lib.concatMapStringsSep " " toString l;
 
@@ -80,6 +98,7 @@ let
     You run inside a nono sandbox (${name}-box, Landlock). Its limits were fixed at launch; approving a permission prompt cannot extend them.
     - Files: writable are the launch directory ($PWD), ${noticeFiles} and $TMPDIR. The git repo root and its .git are readable. The rest of $HOME is not accessible; credentials, shell configs and history are denied, and some dangerous commands are blocked.
     - Network: HTTP(S) only, through the proxy in HTTPS_PROXY/HTTP_PROXY (any host; cloud metadata denied). No direct TCP connects, not even to 127.0.0.1, and no DNS. Loopback ports open: $openPorts. Ports you may listen on: $listenPorts. Raw-TCP ports bypassing the proxy: $connectPorts.
+    - Unix sockets: only the Nix daemon, nscd and sockets under $TMPDIR. D-Bus (systemctl, nmcli, notifications), Podman/Docker, libvirt, the SSH/GPG agents and the Wayland clipboard are unreachable, and sudo does not work: ask the user to run such commands and paste the output.
     - git push is blocked: commit locally and ask the user to push from outside the sandbox.
     ${lib.optionalString (noticeExtra != "") "- ${noticeExtra}\n"}- EACCES/EPERM, a refused connection or a blocked command means the sandbox stopped it. Do not retry it or work around it (other paths, scripts, raw sockets): tell the user what was blocked and what would allow it (a ${prefix}_* variable at launch, e.g. ${prefix}_OPEN_PORTS, or a config change).'';
 in
@@ -95,6 +114,8 @@ in
     # Git config files (git itself is in the store).
     groups.include = [ "git_config" ] ++ groups;
     network = boxNetwork;
+    filesystem = boxSockets;
+    linux.af_unix_mediation = "pathname";
   };
 
   # Runs the whole agent process under nono (Landlock), so limits also bind
@@ -125,6 +146,12 @@ in
         ;;
     esac
     export ${prefix}=1
+    # Private: nono grants /tmp write-only. TMPPREFIX is where zsh puts heredoc
+    # files (default /tmp/zsh), which fails there. Created before nono starts:
+    # grants need existing paths.
+    export TMPDIR="$HOME/${tmpDir}"
+    export TMPPREFIX="$TMPDIR/zsh"
+    mkdir -p "$TMPDIR"
     ${setup}
 
     netFlags=()

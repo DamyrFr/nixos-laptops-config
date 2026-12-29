@@ -6,6 +6,7 @@ let
     name = "pi";
     prefix = "PI_BOX"; # PI_BOX=1 is read by box-authorizer.ts
     title = "Pi coding agent";
+    tmpDir = ".pi/box-tmp";
     # ~/.npm is npm's cache: without write access, `npm install` (pi package
     # installs) fails with EACCES inside the sandbox.
     grants = ''--allow "$HOME/.pi" --allow "$HOME/.npm"'';
@@ -30,9 +31,7 @@ let
     # to start unless each guard file exists and points into the nix store;
     # a rebuild (home-manager activation) restores them.
     setup = ''
-      export TMPDIR="$HOME/.pi/box-tmp"
-      mkdir -p "$TMPDIR"
-      export XDG_CACHE_HOME="$HOME/.pi/box-tmp/cache"
+      export XDG_CACHE_HOME="$TMPDIR/cache"
       mkdir -p "$XDG_CACHE_HOME"
       for f in extensions/box-authorizer.ts lib/no-push.mjs extensions/pi-permission-system/config.json; do
         p="$HOME/.pi/agent/$f"

@@ -29,6 +29,7 @@ let
     name = "claude";
     prefix = "CLAUDE_BOX";
     title = "Claude Code";
+    tmpDir = ".claude/box-tmp";
     # rtk_state: history database of the `rtk hook claude` PreToolUse hook.
     groups = [ "claude_cache_linux" "rtk_state" ];
     # No permission prompts inside the sandbox: nono confines the session,
@@ -47,8 +48,10 @@ let
       ''--read "$HOME/.config/rtk"''
       ''--allow "$HOME/.npm"''
     ];
-    # Private temp dir: nono grants /tmp write-only, and Claude Code reads its
-    # files back. Grants need existing paths, hence the mkdir and touch.
+    # Claude Code reads its temp files back, so they go to the private TMPDIR.
+    # ~/.cache/nix is not granted: without NIX_CACHE_HOME, flake commands fail
+    # on their fetcher lock. Grants need existing paths, hence the mkdir and
+    # touch.
     #
     # The hardening loop runs outside the sandbox, before every launch:
     # ~/.claude and the project dir are writable inside the box, so a boxed
@@ -56,9 +59,9 @@ let
     # drop the no-push hook from later sessions. Removing the key keeps the
     # hook alive; other user choices in those files are left alone.
     setup = ''
-      export TMPDIR="$HOME/.claude/box-tmp"
       export CLAUDE_CODE_TMPDIR="$TMPDIR"
-      mkdir -p "$TMPDIR" "$HOME/.npm" "$HOME/.config/rtk"
+      export NIX_CACHE_HOME="$TMPDIR/cache/nix"
+      mkdir -p "$NIX_CACHE_HOME" "$HOME/.npm" "$HOME/.config/rtk"
       [ -e "$HOME/.claude.json" ] || echo '{}' > "$HOME/.claude.json"
       for f in "$HOME/.claude/settings.json" ".claude/settings.json" ".claude/settings.local.json"; do
         if [ -f "$f" ] && ${pkgs.jq}/bin/jq -e 'has("disableAllHooks")' "$f" >/dev/null 2>&1; then

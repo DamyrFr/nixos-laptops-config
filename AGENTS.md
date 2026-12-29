@@ -93,6 +93,10 @@ Long comment in `modules/core/packages.nix` explains why.
   with a `no_proxy` IP entry in `boxNetwork`), `PI_BOX_OPEN_PORTS`
   (loopback connect+bind), `PI_BOX_LISTEN_PORTS` (bind only),
   `PI_BOX_UPSTREAM_PROXY` (chain egress through an upstream proxy).
+  Unix sockets are default-deny in both boxes (`boxSockets` in `mk-box.nix`,
+  nono's `af_unix_mediation`): only the Nix daemon, nscd and the box's own
+  `$TMPDIR`. Never grant D-Bus, systemd, Podman, libvirt or the SSH/GPG
+  agents: they run or sign things outside the sandbox.
   Both boxes append a short sandbox notice to the agent's system prompt
   (`notice` in `mk-box.nix`, built at launch from `boxNetwork` plus the
   run's `*_PORTS` extras) so the agent reports denials instead of working
