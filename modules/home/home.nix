@@ -48,6 +48,7 @@
     clusterctl
     pre-commit
     copier
+    aptly
 
     # Network tools
     nmap
