@@ -39,7 +39,7 @@ let
   # is routed through nono's local filtering proxy (it exports HTTP(S)_PROXY
   # and NODE_USE_ENV_PROXY=1 to the child, so Node honours it), this
   # profile allows every host through it, and direct connect(2) is denied
-  # for everything but the proxy itself - including 127.0.0.1 and LAN hosts.
+  # for everything but the proxy itself and loopback - LAN hosts included.
   # Per-invocation extras are passed by the launcher via <PREFIX>_* env vars
   # (limits are fixed at launch; prompts inside the agent can never extend
   # them).
@@ -61,10 +61,14 @@ let
     # Example: no_proxy = [ "192.168.1.50" ]; connect_port = [ 11434 ];
     no_proxy = [ ];
     connect_port = [ ];
-    # Loopback TCP IPC (connect+bind), e.g. an HTTP MCP server on
-    # 127.0.0.1:3333. Without entries even localhost connects are denied.
-    # 8085: OAuth sign-in callback listener (bind + local fetch).
-    open_port = [ 8085 ];
+    # Loopback TCP (connect+bind), every port: dev servers, MCP servers,
+    # OAuth callbacks. This includes unauthenticated services of the host.
+    # Landlock itself cannot match addresses; connects stay loopback-only
+    # because nono's seccomp layer checks the destination in proxy mode, so
+    # do not drop the proxy (network_profile/allow_domain) and keep this.
+    # Binds are not address-checked: the agent can listen on 0.0.0.0 too.
+    # A range cannot include port 0 (kernel-assigned port), still denied.
+    open_port_range = [ [ 1 65535 ] ];
     # Ports the agent itself may listen on (bind only).
     listen_port = [ ];
   };
@@ -97,10 +101,10 @@ let
   notice = ''
     You run inside a nono sandbox (${name}-box, Landlock). Its limits were fixed at launch; approving a permission prompt cannot extend them.
     - Files: writable are the launch directory ($PWD), ${noticeFiles} and $TMPDIR. The git repo root and its .git are readable. The rest of $HOME is not accessible; credentials, shell configs and history are denied, and some dangerous commands are blocked.
-    - Network: HTTP(S) only, through the proxy in HTTPS_PROXY/HTTP_PROXY (any host; cloud metadata denied). No direct TCP connects, not even to 127.0.0.1, and no DNS. Loopback ports open: $openPorts. Ports you may listen on: $listenPorts. Raw-TCP ports bypassing the proxy: $connectPorts.
+    - Network: HTTP(S) only, through the proxy in HTTPS_PROXY/HTTP_PROXY (any host; cloud metadata denied). No other direct TCP connects, except to loopback (127.0.0.1, any port), and no DNS. You may listen on any port except 0 (kernel-assigned): pick an explicit one, and bind to 127.0.0.1. Raw-TCP ports bypassing the proxy: $connectPorts.
     - Unix sockets: only the Nix daemon, nscd and sockets under $TMPDIR. D-Bus (systemctl, nmcli, notifications), Podman/Docker, libvirt, the SSH/GPG agents and the Wayland clipboard are unreachable, and sudo does not work: ask the user to run such commands and paste the output.
     - git push is blocked: commit locally and ask the user to push from outside the sandbox.
-    ${lib.optionalString (noticeExtra != "") "- ${noticeExtra}\n"}- EACCES/EPERM, a refused connection or a blocked command means the sandbox stopped it. Do not retry it or work around it (other paths, scripts, raw sockets): tell the user what was blocked and what would allow it (a ${prefix}_* variable at launch, e.g. ${prefix}_OPEN_PORTS, or a config change).'';
+    ${lib.optionalString (noticeExtra != "") "- ${noticeExtra}\n"}- EACCES/EPERM, a refused connection or a blocked command means the sandbox stopped it. Do not retry it or work around it (other paths, scripts, raw sockets): tell the user what was blocked and what would allow it (a ${prefix}_* variable at launch, e.g. ${prefix}_CONNECT_PORTS, or a config change).'';
 in
 {
   # Installed to ~/.config/nono/profiles/<name>.json; home-manager writes it
@@ -131,8 +135,9 @@ in
   #   <PREFIX>_CONNECT_PORTS   raw-TCP dials bypassing the proxy; pair with a
   #                          no_proxy entry in boxNetwork or traffic still
   #                          goes through the proxy and is dropped
-  #   <PREFIX>_OPEN_PORTS      loopback TCP IPC (connect+bind)
-  #   <PREFIX>_LISTEN_PORTS    ports the agent itself may bind
+  #   <PREFIX>_OPEN_PORTS      loopback TCP IPC (connect+bind); redundant
+  #                          while boxNetwork opens every loopback port
+  #   <PREFIX>_LISTEN_PORTS    ports the agent itself may bind; same
   #   <PREFIX>_UPSTREAM_PROXY  chain all egress through an upstream proxy
   #                          (host:port; e.g. a corporate proxy)
   #
@@ -174,8 +179,6 @@ in
 
     # Normalized port list for the notice, "none" when empty.
     portList() { local s="$*"; echo "''${s:-none}"; }
-    openPorts="$(portList ${ports boxNetwork.open_port} ''${${prefix}_OPEN_PORTS:-})"
-    listenPorts="$(portList ${ports boxNetwork.listen_port} ''${${prefix}_LISTEN_PORTS:-})"
     connectPorts="$(portList ${ports boxNetwork.connect_port} ''${${prefix}_CONNECT_PORTS:-})"
     promptArgs=(${promptFlag} "${notice}")
     ${lib.optionalString (subcommands != [ ]) ''

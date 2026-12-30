@@ -70,7 +70,10 @@ Long comment in `modules/core/packages.nix` explains why.
   filtering proxy (network profile "developer" via the Nix-managed
   `~/.config/nono/profiles/pi.json`, see `boxNetwork` in `mk-box.nix`): every
   host is allowed through it, LAN included, but direct `connect(2)` is denied
-  for everything but the proxy (including 127.0.0.1 and raw TCP to the LAN).
+  for everything but the proxy and loopback (raw TCP to the LAN included).
+  Every loopback port is open (`open_port_range`), so the agent can reach any
+  service the host runs on 127.0.0.1; it is loopback-only thanks to nono's
+  proxy mode, so never keep that range without the proxy.
   The repo root and shared `.git` are readable from subdirectories and
   worktrees. Pi's permission gate allows basic access and actions without
   prompting (`modules/home/agents/pi/default.nix` + `bash-policy.nix`: bash
@@ -91,7 +94,8 @@ Long comment in `modules/core/packages.nix` explains why.
   rebuild: `PI_BOX_ALLOW_DOMAINS` (proxy egress: hostnames, IP literals,
   `192.168.*` wildcards), `PI_BOX_CONNECT_PORTS` (raw-TCP dial ports, pair
   with a `no_proxy` IP entry in `boxNetwork`), `PI_BOX_OPEN_PORTS`
-  (loopback connect+bind), `PI_BOX_LISTEN_PORTS` (bind only),
+  (loopback connect+bind) and `PI_BOX_LISTEN_PORTS` (bind only), both
+  redundant while every loopback port is open,
   `PI_BOX_UPSTREAM_PROXY` (chain egress through an upstream proxy).
   Unix sockets are default-deny in both boxes (`boxSockets` in `mk-box.nix`,
   nono's `af_unix_mediation`): only the Nix daemon, nscd and the box's own

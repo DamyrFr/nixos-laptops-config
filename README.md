@@ -109,7 +109,8 @@ Configured in `modules/home/agents/`.
   version and rebuild to update.
 - **`claude-box` / `pi-box`**: run the agent under nono
   from a project directory. Writes are limited to the project and the agent's
-  own state; all egress goes through nono's filtering proxy; Unix sockets
+  own state; all egress goes through nono's filtering proxy, except
+  loopback (every port is open); Unix sockets
   (D-Bus, systemd, Podman, libvirt, SSH/GPG agents) are blocked. Plain `claude` and
   `pi` stay unsandboxed. Per-invocation extras (no rebuild needed):
 
@@ -117,11 +118,11 @@ Configured in `modules/home/agents/`.
   |-------------------|------------------------------------------|
   | `_ALLOW_DOMAINS`  | extra proxy egress hosts                 |
   | `_CONNECT_PORTS`  | raw-TCP dial ports                       |
-  | `_OPEN_PORTS`     | loopback connect + bind                  |
-  | `_LISTEN_PORTS`   | bind only                                |
+  | `_OPEN_PORTS`     | loopback connect + bind (already open)   |
+  | `_LISTEN_PORTS`   | bind only (already open)                 |
   | `_UPSTREAM_PROXY` | chain egress through an upstream proxy   |
 
-  Prefix with `CLAUDE_BOX` or `PI_BOX`, e.g. `PI_BOX_OPEN_PORTS=3333 pi-box`.
+  Prefix with `CLAUDE_BOX` or `PI_BOX`, e.g. `PI_BOX_CONNECT_PORTS=5432 pi-box`.
 
 See `AGENTS.md` for the full set of rules (what is runtime-managed, what not to
 reinstall, why Zellij's socket is never granted).
